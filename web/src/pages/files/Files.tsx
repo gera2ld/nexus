@@ -390,65 +390,89 @@ export function FolderView({ path }: { path: string }) {
         <Crumbs path={path} />
       </HeaderCrumbs>
       {/* As tall as a button even when none are shown (the top level, a read-only mount), so the table doesn't shift. */}
+      {/* While items are selected, the bar holds what can be done to them instead. */}
       <div className="mb-4 flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-3">
-        <span className="text-sm text-muted-foreground tabular-nums">
-          {q.data && `${entries.length} ${entries.length === 1 ? "item" : "items"}`}
-        </span>
-        {/* Phones show the buttons as icons, so they stay on the count's line. */}
-        <div className="flex gap-2">
-          {/* A mount itself can't be shared, only what's in it. */}
-          {path.split("/").length > 3 && (
-            <Button
-              variant="outline"
-              size="sm"
-              title="Share"
-              onClick={() => setDialog({ kind: "share", entry: { path, name: path.split("/").at(-2)!, dir: true } })}
-            >
-              <Link2 /> <span className="max-sm:sr-only">Share</span>
-            </Button>
-          )}
-          {!readOnly && (
-            <>
-              <Button variant="outline" size="sm" title="New folder" onClick={() => setDialog({ kind: "mkdir" })}>
-                <FolderPlus /> <span className="max-sm:sr-only">New folder</span>
+        {chosen.length > 0 ? (
+          <>
+            <span className="flex items-center gap-1 text-sm tabular-nums">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Clear selection"
+                title="Clear selection"
+                onClick={() => setSelected(new Set())}
+              >
+                <X />
               </Button>
-              <Button size="sm" title="Upload" onClick={() => picker.current?.click()}>
-                <Upload /> <span className="max-sm:sr-only">Upload</span>
+              {chosen.length} selected
+            </span>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                title={readOnly ? "Copy" : "Move or copy"}
+                onClick={() => setDialog({ kind: "transfer", entries: chosen })}
+              >
+                <FolderInput /> <span className="max-sm:sr-only">{readOnly ? "Copy" : "Move or copy"}</span>
               </Button>
-              <input
-                ref={picker}
-                type="file"
-                multiple
-                hidden
-                onChange={(e) => {
-                  addFiles(Array.from(e.target.files ?? []));
-                  e.target.value = "";
-                }}
-              />
-            </>
-          )}
-          <EntryMenu entry={{ path, name: path.split("/").at(-2)!, dir: true }} onPage />
-        </div>
+              {!readOnly && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  title="Delete"
+                  className="text-destructive"
+                  onClick={() => setDialog({ kind: "delete", entries: chosen })}
+                >
+                  <Trash2 /> <span className="max-sm:sr-only">Delete</span>
+                </Button>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="text-sm text-muted-foreground tabular-nums">
+              {q.data && `${entries.length} ${entries.length === 1 ? "item" : "items"}`}
+            </span>
+            {/* Phones show the buttons as icons, so they stay on the count's line. */}
+            <div className="flex gap-2">
+              {/* A mount itself can't be shared, only what's in it. */}
+              {path.split("/").length > 3 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  title="Share"
+                  onClick={() => setDialog({ kind: "share", entry: { path, name: path.split("/").at(-2)!, dir: true } })}
+                >
+                  <Link2 /> <span className="max-sm:sr-only">Share</span>
+                </Button>
+              )}
+              {!readOnly && (
+                <>
+                  <Button variant="outline" size="sm" title="New folder" onClick={() => setDialog({ kind: "mkdir" })}>
+                    <FolderPlus /> <span className="max-sm:sr-only">New folder</span>
+                  </Button>
+                  <Button size="sm" title="Upload" onClick={() => picker.current?.click()}>
+                    <Upload /> <span className="max-sm:sr-only">Upload</span>
+                  </Button>
+                </>
+              )}
+              <EntryMenu entry={{ path, name: path.split("/").at(-2)!, dir: true }} onPage />
+            </div>
+          </>
+        )}
       </div>
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          addFiles(Array.from(e.target.files ?? []));
+          e.target.value = "";
+        }}
+      />
 
       {uploads.length > 0 && <Uploads items={uploads} onClear={() => setUploads((u) => u.filter((x) => !x.done && !x.error))} />}
-
-      {chosen.length > 0 && (
-        <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-md border bg-muted/50 px-3 py-2 text-sm">
-          <span className="mr-auto">{chosen.length} selected</span>
-          <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "transfer", entries: chosen })}>
-            <FolderInput /> {readOnly ? "Copy" : "Move or copy"}
-          </Button>
-          {!readOnly && (
-            <Button variant="outline" size="sm" className="text-destructive" onClick={() => setDialog({ kind: "delete", entries: chosen })}>
-              <Trash2 /> Delete
-            </Button>
-          )}
-          <Button variant="ghost" size="icon-sm" aria-label="Clear selection" onClick={() => setSelected(new Set())}>
-            <X />
-          </Button>
-        </div>
-      )}
 
       {q.isPending ? (
         <Loading />
