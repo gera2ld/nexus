@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"html/template"
 	"io"
@@ -76,13 +77,14 @@ type Server struct {
 	app     core.App
 	mounts  *storage.Manager
 	limiter *auth.Limiter
-	viewer  func(w http.ResponseWriter) // the web app's viewer page
+	viewer  func(w http.ResponseWriter, info []byte) // the web app's viewer page, told about the file
 	now     func() time.Time
 }
 
 // New returns a Server. Failed passwords count towards limiter, the DAV
-// sign-in limiter. viewer writes the web app's file viewer page.
-func New(app core.App, mounts *storage.Manager, limiter *auth.Limiter, viewer func(http.ResponseWriter)) *Server {
+// sign-in limiter. viewer writes the web app's file viewer page, with the
+// file's ViewInfo as JSON (nil when the file can't be found).
+func New(app core.App, mounts *storage.Manager, limiter *auth.Limiter, viewer func(w http.ResponseWriter, info []byte)) *Server {
 	return &Server{app: app, mounts: mounts, limiter: limiter, viewer: viewer, now: time.Now}
 }
 
@@ -226,10 +228,31 @@ func (s *Server) touch(sh *core.Record) {
 // file serves a shared file: the web app's viewer with ?view, else the file.
 func (s *Server) file(w http.ResponseWriter, r *http.Request, mt *storage.Mount, inner string) {
 	if r.URL.Query().Has("view") && s.viewer != nil {
-		s.viewer(w)
+		s.viewer(w, viewInfo(r, mt, inner))
 		return
 	}
 	s.raw(w, r, mt, inner, http.StatusOK)
+}
+
+// ViewInfo is what the viewer page is told about its file, so it needn't
+// read headers that a compressing proxy may drop (Content-Length).
+type ViewInfo struct {
+	Type     string    `json:"type"`
+	Size     int64     `json:"size"`
+	Modified time.Time `json:"modified"`
+}
+
+func viewInfo(r *http.Request, mt *storage.Mount, inner string) []byte {
+	node, err := mt.VFS.Stat(inner)
+	if err != nil || node.IsDir() {
+		return nil
+	}
+	fi := files.Info(node)
+	b, err := json.Marshal(ViewInfo{Type: files.ContentType(r.Context(), fi), Size: fi.Size(), Modified: fi.ModTime().UTC()})
+	if err != nil {
+		return nil
+	}
+	return b
 }
 
 // raw serves a file's bytes, sandboxed. status other than 200 is for the

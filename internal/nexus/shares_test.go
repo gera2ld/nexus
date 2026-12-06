@@ -62,6 +62,9 @@ func TestShareFile(t *testing.T) {
 	// ?view is the web app's viewer page.
 	if r := f.get(sh.ViewURL); r.code != 200 || r.body == "# Hi" || !strings.Contains(r.hdr.Get("Content-Security-Policy"), "script-src 'self'") {
 		t.Errorf("viewer: %d %v", r.code, r.hdr)
+	} else if strings.Contains(r.body, "<head") && !strings.Contains(r.body, `"size":4`) {
+		// With the app built, the page carries the file's size (a proxy may drop Content-Length).
+		t.Errorf("viewer has no file info: %s", r.body)
 	}
 	// Unknown tokens are 404, like deleted links.
 	if r := f.get("/s/" + share.NewToken() + "/notes.md"); r.code != 404 {

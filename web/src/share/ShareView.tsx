@@ -11,33 +11,49 @@ const TableView = lazy(() => import("@/pages/files/Preview").then((m) => ({ defa
 // Not the app's Loading: that module pulls in the dashboard's sign-in.
 const Loading = () => <p className="text-sm text-muted-foreground">Loading…</p>;
 
-type Info = { name: string; type: string; size: number; modified?: Date; kind: Kind };
+type Info = { name: string; type: string; size?: number; modified?: Date; kind: Kind };
 type Text = { ok: true; text: string } | { ok: false; why: string };
 
 /** The shared file: the page's own address, without ?view. */
 const raw = location.pathname;
 const name = decodeURIComponent(raw.slice(raw.lastIndexOf("/") + 1));
 
+/** What the share put in the page about its file, if it did. */
+function embedded(): Info | null {
+  const el = document.getElementById("nexus-file");
+  if (!el?.textContent) return null;
+  try {
+    const f = JSON.parse(el.textContent) as { type: string; size: number; modified: string };
+    return { name, type: f.type, size: f.size, modified: new Date(f.modified), kind: kindOf(f.type, name) };
+  } catch {
+    return null;
+  }
+}
+
 async function head(): Promise<Info> {
+  const known = embedded();
+  if (known) return known;
   const r = await fetch(raw, { method: "HEAD" });
   if (!r.ok) throw new Error(r.status === 404 ? "This link doesn't work anymore." : `The file can't be opened (${r.status}).`);
   const type = r.headers.get("Content-Type") ?? "";
   const lm = r.headers.get("Last-Modified");
+  const len = r.headers.get("Content-Length");
   return {
     name,
     type,
-    size: Number(r.headers.get("Content-Length") ?? 0),
+    // A proxy that compresses may drop Content-Length: the size is then unknown, not 0.
+    size: len === null ? undefined : Number(len),
     modified: lm ? new Date(lm) : undefined,
     kind: kindOf(type, name),
   };
 }
 
 async function loadText(info: Info): Promise<Text> {
-  if (info.kind === "unknown" && info.size > 0) {
+  if (info.kind === "unknown" && info.size !== 0) {
     const r = await fetch(raw, { headers: { Range: `bytes=0-${SNIFF_BYTES - 1}` } });
     if (looksBinary(new Uint8Array(await r.arrayBuffer()))) return { ok: false, why: "There's no preview for this kind of file." };
   }
-  if (info.size > OPEN_LIMIT) return { ok: false, why: "This file is too large to show here." };
+  if ((info.size ?? 0) > OPEN_LIMIT) return { ok: false, why: "This file is too large to show here." };
   const r = await fetch(raw);
   if (!r.ok) return { ok: false, why: `The file can't be opened (${r.status}).` };
   try {
@@ -50,6 +66,8 @@ async function loadText(info: Info): Promise<Text> {
 export function ShareView() {
   const [info, setInfo] = useState<Info | null>(null);
   const [error, setError] = useState("");
+  // Whether the text is shown as source; null when there's no preview to swap with.
+  const [source, setSource] = useState<boolean | null>(null);
   useEffect(() => {
     head().then(setInfo, (e: Error) => setError(e.message));
   }, []);
@@ -65,10 +83,25 @@ export function ShareView() {
           <h1 className="truncate font-semibold">{name}</h1>
           {info && (
             <p className="text-sm text-muted-foreground">
-              {formatSize(info.size)} · {formatTime(info.modified)}
+              {[info.size === undefined ? "" : formatSize(info.size), info.modified ? formatTime(info.modified) : ""]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
           )}
         </div>
+        {source !== null && (
+          <Button variant="outline" size="sm" onClick={() => setSource(!source)}>
+            {source ? (
+              <>
+                <Eye /> Preview
+              </>
+            ) : (
+              <>
+                <Code /> Source
+              </>
+            )}
+          </Button>
+        )}
         <Button variant="outline" size="sm" asChild>
           <a href={raw} target="_blank" rel="noreferrer">
             <ExternalLink /> Raw
@@ -80,24 +113,27 @@ export function ShareView() {
           </a>
         </Button>
       </header>
-      <main className="flex min-h-0 flex-1 flex-col p-4">
+      <main className="flex min-h-0 flex-1 flex-col">
         {error ? (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="p-4 text-sm text-destructive">
             {error}
           </p>
         ) : !info ? (
           <Loading />
         ) : (
-          <Body info={info} />
+          <Body info={info} source={!!source} onSource={setSource} />
         )}
       </main>
     </div>
   );
 }
 
-function Body({ info }: { info: Info }) {
-  const box = "relative grid min-h-80 flex-1 place-items-center rounded-lg border bg-muted/30 p-4";
-  const fit = "absolute inset-4 m-auto max-h-[calc(100%-2rem)] max-w-[calc(100%-2rem)]";
+type Swap = { source: boolean; onSource: (s: boolean) => void };
+
+function Body({ info, ...swap }: { info: Info } & Swap) {
+  // Viewers fill the page below the header, edge to edge.
+  const box = "relative grid min-h-80 flex-1 place-items-center bg-muted/30";
+  const fit = "absolute inset-0 m-auto max-h-full max-w-full";
   switch (info.kind) {
     case "image":
       return (
@@ -114,7 +150,7 @@ function Body({ info }: { info: Info }) {
     case "audio":
       return (
         <div className={box}>
-          <audio src={raw} controls className="w-full max-w-xl" />
+          <audio src={raw} controls className="w-full max-w-xl px-4" />
         </div>
       );
     case "pdf":
@@ -122,15 +158,15 @@ function Body({ info }: { info: Info }) {
         <div className={box}>
           {/* Not sandboxed: Chrome's PDF viewer won't run in a sandbox (docs/ARCHITECTURE.md). */}
           {/* oxlint-disable-next-line react/iframe-missing-sandbox */}
-          <iframe src={raw} title={name} className="absolute inset-0 size-full rounded-lg bg-white" />
+          <iframe src={raw} title={name} className="absolute inset-0 size-full bg-white" />
         </div>
       );
     case "table":
       // The table viewer takes files of any size; ones too large to show as text skip the source view.
-      if (info.size > OPEN_LIMIT) return <LargeTable />;
-      return <TextBody info={info} />;
+      if ((info.size ?? 0) > OPEN_LIMIT) return <LargeTable />;
+      return <TextBody info={info} {...swap} />;
     default:
-      return <TextBody info={info} />;
+      return <TextBody info={info} {...swap} />;
   }
 }
 
@@ -145,13 +181,13 @@ function LargeTable() {
   }, []);
   if (error)
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <p role="alert" className="p-4 text-sm text-destructive">
         {error}
       </p>
     );
   if (!data) return <Loading />;
   return (
-    <div className="min-h-80 flex-1 overflow-hidden rounded-lg border">
+    <div className="min-h-80 flex-1 overflow-hidden">
       <Suspense fallback={<Loading />}>
         <TableView data={data} name={name} />
       </Suspense>
@@ -159,49 +195,35 @@ function LargeTable() {
   );
 }
 
-function TextBody({ info }: { info: Info }) {
+function TextBody({ info, source, onSource }: { info: Info } & Swap) {
   const [text, setText] = useState<Text | null>(null);
   const preview = info.kind === "markdown" || info.kind === "html" || info.kind === "table" ? info.kind : undefined;
-  const [source, setSource] = useState(false);
   useEffect(() => {
     loadText(info).then(setText, (e: Error) => setText({ ok: false, why: e.message }));
   }, [info]);
+  // The header's Source button appears once there's text to show both ways.
+  useEffect(() => {
+    if (preview && text?.ok) onSource(false);
+  }, [preview, text, onSource]);
 
   if (!text) return <Loading />;
   if (!text.ok)
     return (
-      <div className="grid place-items-center gap-2 rounded-lg border border-dashed p-12 text-center text-sm text-muted-foreground">
+      <div className="m-4 grid place-items-center gap-2 rounded-lg border border-dashed p-12 text-center text-sm text-muted-foreground">
         <File className="size-8" />
         <p>{text.why}</p>
         <p>Download it to open it.</p>
       </div>
     );
   return (
-    <>
-      {preview && (
-        <div className="mb-3 flex justify-end">
-          <Button variant="outline" size="sm" onClick={() => setSource((s) => !s)}>
-            {source ? (
-              <>
-                <Eye /> Preview
-              </>
-            ) : (
-              <>
-                <Code /> Source
-              </>
-            )}
-          </Button>
-        </div>
-      )}
-      <div className="min-h-80 flex-1 overflow-hidden rounded-lg border">
-        <Suspense fallback={<Loading />}>
-          {preview && !source ? (
-            <Preview kind={preview} text={text.text} base={new URL(raw, location.href).href} title={name} />
-          ) : (
-            <Editor name={name} value={text.text} readOnly onChange={() => {}} onSave={() => {}} />
-          )}
-        </Suspense>
-      </div>
-    </>
+    <div className="min-h-80 flex-1 overflow-hidden">
+      <Suspense fallback={<Loading />}>
+        {preview && !source ? (
+          <Preview kind={preview} text={text.text} base={new URL(raw, location.href).href} title={name} />
+        ) : (
+          <Editor name={name} value={text.text} readOnly onChange={() => {}} onSave={() => {}} />
+        )}
+      </Suspense>
+    </div>
   );
 }

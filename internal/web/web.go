@@ -102,10 +102,17 @@ func pageHeaders(h http.Header) {
 }
 
 // Viewer writes the page that shows a shared file (share.html), for share
-// links opened with ?view. The share sets the referrer policy.
-func Viewer(w http.ResponseWriter) {
+// links opened with ?view, with what the share knows of the file (JSON,
+// may be nil) for the page to read. The share sets the referrer policy.
+func Viewer(w http.ResponseWriter, info []byte) {
 	pageHeaders(w.Header())
-	_, _ = w.Write(current.viewer)
+	page := current.viewer
+	if info != nil {
+		// A data block, not a script: the CSP has nothing to allow. json.Marshal escapes < and >.
+		tag := []byte(`<script type="application/json" id="nexus-file">` + string(info) + "</script>\n  </head>")
+		page = bytes.Replace(page, []byte("</head>"), tag, 1)
+	}
+	_, _ = w.Write(page)
 }
 
 // Register mounts the app's pages and assets on r.
