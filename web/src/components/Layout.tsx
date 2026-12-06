@@ -14,8 +14,8 @@ import {
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
-/** A header tab; with menu, it goes in the account menu instead. */
-export type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean; menu?: boolean };
+/** A header tab; with menu, it goes in the account menu instead, with its count (if any) beside it. */
+export type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean; menu?: boolean; count?: number };
 
 const tabClass = (active: boolean) =>
   cn(
@@ -112,10 +112,11 @@ function AccountMenu({
         {items.length > 0 && (
           <>
             <DropdownMenuGroup>
-              {items.map(({ to, label, icon: Icon, end }) => (
+              {items.map(({ to, label, icon: Icon, end, count }) => (
                 <DropdownMenuItem key={to} asChild>
                   <NavLink to={to} end={end} className={({ isActive }) => cn(isActive && "bg-accent/60 font-medium")}>
                     <Icon /> {label}
+                    {!!count && <span className="ml-auto text-xs text-muted-foreground tabular-nums">{count}</span>}
                   </NavLink>
                 </DropdownMenuItem>
               ))}

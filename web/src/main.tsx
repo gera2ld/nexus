@@ -6,7 +6,7 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import { ApiError, realm } from "@/api/client";
 import { Layout, Loading, NotFound, type NavItem } from "@/components/Layout";
 import { Toaster } from "@/components/ui/sonner";
-import { useMe } from "@/hooks/queries";
+import { useMe, useShares } from "@/hooks/queries";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { Mounts } from "@/pages/admin/Mounts";
 import { Storage } from "@/pages/admin/Storage";
@@ -51,7 +51,10 @@ const pocketbaseLink = (
 
 function AccountLayout() {
   const me = useMe();
-  const nav = accountNav.filter((n) => !n.service || me.data?.[n.service]);
+  const shares = useShares().data?.length;
+  const nav = accountNav
+    .filter((n) => !n.service || me.data?.[n.service])
+    .map((n) => (n.to === "/account/shares" ? { ...n, count: shares } : n));
   return <Layout title="Nexus" home="/" nav={nav} settings="/account/settings" />;
 }
 
