@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link2, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api, unwrap, type Share } from "@/api/client";
@@ -20,6 +21,23 @@ export type Shareable = { path: string; name: string; dir: boolean };
 export function shareTarget(path: string) {
   const mount = mountOf(path);
   return { mount, path: path.slice(mount.length + 1).replace(/\/$/, "") || "/" };
+}
+
+/** Where a link points, as a Files page path ("/mount/…", folders end in /). */
+export const sharedPath = (s: Share) => `/${s.mount}${s.path === "/" ? "" : s.path}${s.dir ? "/" : ""}`;
+
+const toPaths = (list: Share[]) => new Set(list.map(sharedPath));
+const none = new Set<string>();
+
+/**
+ * The Files page paths that have at least one share link. Every tree row
+ * asks, so the set is built once per change to the links (a stable select).
+ */
+export function useSharedPaths() {
+  return (
+    useQuery({ queryKey: ["shares", "", ""], queryFn: () => unwrap(api.GET("/shares", { params: { query: {} } })), select: toPaths })
+      .data ?? none
+  );
 }
 
 /** A share link's addresses and what limits it. */

@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { DestinationDialog, EntryMenu, NameDialog } from "./actions";
 import { Crumbs, useFilesLink, useListing, useReadOnly } from "./common";
 import { FileView } from "./FileView";
-import { ShareDialog, type Shareable } from "./ShareDialog";
+import { ShareDialog, useSharedPaths, type Shareable } from "./ShareDialog";
 
 /**
  * /files and /files/{uid}/…: the signed-in user's files. Both /files and
@@ -231,6 +231,7 @@ function TreeNode({ entry, current, depth, filtered }: { entry: Entry; current: 
   const link = useFilesLink();
   const me = useMe();
   const type = depth === 0 ? me.data?.mounts.find((m) => m.name === entry.name)?.type : undefined;
+  const shared = useSharedPaths();
   // Filtered-out rows are hidden, not unmounted, so they keep their open state.
   return (
     <li hidden={filtered ? !filtered.shown(entry.path) : undefined}>
@@ -265,6 +266,7 @@ function TreeNode({ entry, current, depth, filtered }: { entry: Entry; current: 
             <File className="size-4 shrink-0 text-muted-foreground" />
           )}
           <span className="whitespace-nowrap">{entry.name}</span>
+          {shared.has(entry.path) && <SharedIcon />}
         </Link>
         {/* Pinned to the tree's right edge when it scrolls sideways; shown on hover or focus. */}
         {depth > 0 && (
@@ -310,6 +312,7 @@ export function FolderView({ path }: { path: string }) {
   const readOnly = useReadOnly(path);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const shared = useSharedPaths();
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -501,17 +504,29 @@ export function FolderView({ path }: { path: string }) {
                     </TableCell>
                   )}
                   <TableCell className="max-w-0">
-                    <Link to={link(e.path)} className="flex min-w-0 items-center gap-2 hover:underline">
-                      {top ? (
-                        <MountIcon type={mountInfo(e.name)?.type} className="size-4 shrink-0 text-muted-foreground" />
-                      ) : e.dir ? (
-                        <Folder className="size-4 shrink-0 text-muted-foreground" />
-                      ) : (
-                        <File className="size-4 shrink-0 text-muted-foreground" />
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <Link to={link(e.path)} className="flex min-w-0 items-center gap-2 hover:underline">
+                        {top ? (
+                          <MountIcon type={mountInfo(e.name)?.type} className="size-4 shrink-0 text-muted-foreground" />
+                        ) : e.dir ? (
+                          <Folder className="size-4 shrink-0 text-muted-foreground" />
+                        ) : (
+                          <File className="size-4 shrink-0 text-muted-foreground" />
+                        )}
+                        <span className="truncate">{e.name}</span>
+                        {top && mountInfo(e.name)?.readOnly && <Badge variant="secondary">read-only</Badge>}
+                      </Link>
+                      {shared.has(e.path) && (
+                        <button
+                          type="button"
+                          className="grid size-6 shrink-0 place-items-center rounded-md hover:bg-accent"
+                          title="Shared: manage its links"
+                          onClick={() => setDialog({ kind: "share", entry: e })}
+                        >
+                          <SharedIcon />
+                        </button>
                       )}
-                      <span className="truncate">{e.name}</span>
-                      {top && mountInfo(e.name)?.readOnly && <Badge variant="secondary">read-only</Badge>}
-                    </Link>
+                    </div>
                   </TableCell>
                   <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
                     {e.dir ? "" : formatSize(e.size)}
@@ -632,5 +647,15 @@ function Uploads({ items, onClear }: { items: Upload[]; onClear: () => void }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Marks a file or folder that has a share link. */
+function SharedIcon() {
+  return (
+    <>
+      <Link2 aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <span className="sr-only">(shared)</span>
+    </>
   );
 }
