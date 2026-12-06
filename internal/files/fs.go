@@ -303,3 +303,41 @@ func (fi fileInfo) ContentType(ctx context.Context) (string, error) {
 	}
 	return "application/octet-stream", nil
 }
+
+// Markdown is common in file spaces but missing from Go's built-in types,
+// so it would be served as a download.
+func init() {
+	for _, ext := range []string{".md", ".markdown"} {
+		if mime.TypeByExtension(ext) == "" {
+			_ = mime.AddExtensionType(ext, "text/markdown")
+		}
+	}
+}
+
+// Info gives a VFS node the ETag and content type the file server uses, for
+// other packages that serve files (share links).
+func Info(node vfs.Node) os.FileInfo { return fileInfo{FileInfo: node} }
+
+// ETag is fi's ETag, as the file server sends it.
+func ETag(ctx context.Context, fi os.FileInfo) string { return etagOf(ctx, fi) }
+
+// ContentType is fi's type as the file server sends it: from the backend or
+// the extension, with text made UTF-8 when it names no charset.
+func ContentType(ctx context.Context, fi os.FileInfo) string {
+	ct := "application/octet-stream"
+	if t, ok := fi.(interface {
+		ContentType(context.Context) (string, error)
+	}); ok {
+		if s, err := t.ContentType(ctx); err == nil {
+			ct = s
+		}
+	}
+	return withCharset(ct)
+}
+
+func withCharset(ct string) string {
+	if strings.HasPrefix(ct, "text/") && !strings.Contains(strings.ToLower(ct), "charset=") {
+		return ct + "; charset=utf-8"
+	}
+	return ct
+}

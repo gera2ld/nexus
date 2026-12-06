@@ -25,23 +25,50 @@ const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inl
 	"img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' blob:; worker-src 'self' blob:; " +
 	"font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 
+// PreviewCSP is the policy of the frame that markdown and HTML previews
+// render in (docs/WEB.md): an opaque origin, so the page's scripts run but
+// can't act as Nexus, and only Nexus's own pages may frame it.
+const PreviewCSP = "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads; " +
+	"frame-ancestors 'self'"
+
 // placeholder is served when the binary was built without the app.
 const placeholder = `<!doctype html><meta charset="utf-8"><title>Nexus</title>
 <p>This build of Nexus has no web app. Run <code>npm ci && npm run build</code> in <code>web/</code>, then build again.`
 
+// page reads one of the app's pages from the build.
+func page(name string) []byte {
+	files, _ := fs.Sub(dist, "dist")
+	b, err := fs.ReadFile(files, name)
+	if err != nil {
+		return []byte(placeholder)
+	}
+	return b
+}
+
+func pageHeaders(h http.Header) {
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Security-Policy", csp)
+	h.Set("X-Content-Type-Options", "nosniff")
+}
+
+// Viewer writes the page that shows a shared file (share.html), for share
+// links opened with ?view. The share sets the referrer policy.
+func Viewer(w http.ResponseWriter) {
+	pageHeaders(w.Header())
+	_, _ = w.Write(viewer)
+}
+
+var viewer = page("share.html")
+
 // Register mounts the app's pages and assets on r.
 func Register(r *router.Router[*core.RequestEvent]) {
 	files, _ := fs.Sub(dist, "dist")
-	index, err := fs.ReadFile(files, "index.html")
-	if err != nil {
-		index = []byte(placeholder)
-	}
+	index := page("index.html")
 	serve := func(status int) func(e *core.RequestEvent) error {
 		return func(e *core.RequestEvent) error {
 			h := e.Response.Header()
-			h.Set("Cache-Control", "no-store")
-			h.Set("Content-Security-Policy", csp)
-			h.Set("X-Content-Type-Options", "nosniff")
+			pageHeaders(h)
 			h.Set("Referrer-Policy", "same-origin")
 			return e.HTML(status, string(index))
 		}
@@ -62,11 +89,15 @@ func Register(r *router.Router[*core.RequestEvent]) {
 	assets := http.StripPrefix("/ui/", http.FileServerFS(files))
 	r.GET("/ui/{path...}", func(e *core.RequestEvent) error {
 		p := e.Request.PathValue("path")
-		if p == "" || p == "index.html" || strings.HasSuffix(p, "/") || strings.HasPrefix(p, ".") {
+		if p == "" || p == "index.html" || p == "share.html" || strings.HasSuffix(p, "/") || strings.HasPrefix(p, ".") {
 			return e.NotFoundError("", nil)
 		}
 		h := e.Response.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
+		if p == "preview.html" {
+			h.Set("Content-Security-Policy", PreviewCSP)
+			h.Set("Cache-Control", "no-cache")
+		}
 		if strings.HasPrefix(p, "assets/") {
 			// Vite puts a content hash in every asset name.
 			h.Set("Cache-Control", "public, max-age=31536000, immutable")

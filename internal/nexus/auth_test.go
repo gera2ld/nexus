@@ -55,7 +55,7 @@ func newServer(t *testing.T) *server {
 	mounts.Bind(app)
 	t.Cleanup(mounts.Close)
 	st := store.New(app)
-	mount(r, app, newHandler(app, st, mounts), st, mounts)
+	mount(r, app, st, mounts, auth.NewLimiter(MaxFailedSignIns, FailedSignInWindow))
 	mux, err := r.BuildMux()
 	if err != nil {
 		t.Fatal(err)

@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Preview</title>
+<!--
+  The frame that markdown and HTML previews render in (docs/WEB.md). Nexus
+  serves it sandboxed without allow-same-origin, so whatever it shows runs
+  with an opaque origin; the app frames it sandboxed too. It writes the one
+  document its parent sends, so the page's own scripts run under this
+  page's policy rather than the app's.
+-->
+<script>
+  if (parent !== window) {
+    addEventListener(
+      "message",
+      (e) => {
+        if (e.source !== parent || typeof e.data !== "string") return;
+        document.open();
+        document.write(e.data);
+        document.close();
+      },
+      { once: true },
+    );
+    parent.postMessage("nexus-preview-ready", "*");
+  }
+</script>

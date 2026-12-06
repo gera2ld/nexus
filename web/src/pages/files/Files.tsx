@@ -8,6 +8,7 @@ import {
   Folder,
   FolderInput,
   FolderPlus,
+  Link2,
   MoreHorizontal,
   Pencil,
   Search,
@@ -42,6 +43,7 @@ import { formatSize, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Crumbs, useFilesLink, useReadOnly } from "./common";
 import { FileView } from "./FileView";
+import { ShareDialog, type Shareable } from "./ShareDialog";
 
 /**
  * /files and /files/{uid}/…: the signed-in user's files. Both /files and
@@ -242,7 +244,8 @@ type DialogState =
   | { kind: "rename"; entry: Entry }
   | { kind: "move" | "copy"; entries: Entry[] }
   | { kind: "delete"; entries: Entry[] }
-  | { kind: "replace"; files: File[]; names: string[] };
+  | { kind: "replace"; files: File[]; names: string[] }
+  | { kind: "share"; entry: Shareable };
 
 export function FolderView({ path }: { path: string }) {
   const q = useListing(path);
@@ -336,26 +339,38 @@ export function FolderView({ path }: { path: string }) {
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Crumbs path={path} />
-        {!readOnly && (
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "mkdir" })}>
-              <FolderPlus /> New folder
+        <div className="flex gap-2">
+          {/* A mount itself can't be shared, only what's in it. */}
+          {path.split("/").length > 3 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setDialog({ kind: "share", entry: { path, name: path.split("/").at(-2)!, dir: true } })}
+            >
+              <Link2 /> Share
             </Button>
-            <Button size="sm" onClick={() => picker.current?.click()}>
-              <Upload /> Upload
-            </Button>
-            <input
-              ref={picker}
-              type="file"
-              multiple
-              hidden
-              onChange={(e) => {
-                addFiles(Array.from(e.target.files ?? []));
-                e.target.value = "";
-              }}
-            />
-          </div>
-        )}
+          )}
+          {!readOnly && (
+            <>
+              <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "mkdir" })}>
+                <FolderPlus /> New folder
+              </Button>
+              <Button size="sm" onClick={() => picker.current?.click()}>
+                <Upload /> Upload
+              </Button>
+              <input
+                ref={picker}
+                type="file"
+                multiple
+                hidden
+                onChange={(e) => {
+                  addFiles(Array.from(e.target.files ?? []));
+                  e.target.value = "";
+                }}
+              />
+            </>
+          )}
+        </div>
       </div>
 
       {uploads.length > 0 && <Uploads items={uploads} onClear={() => setUploads((u) => u.filter((x) => !x.done && !x.error))} />}
@@ -454,6 +469,7 @@ export function FolderView({ path }: { path: string }) {
                         onMove={() => setDialog({ kind: "move", entries: [e] })}
                         onCopy={() => setDialog({ kind: "copy", entries: [e] })}
                         onDelete={() => setDialog({ kind: "delete", entries: [e] })}
+                        onShare={() => setDialog({ kind: "share", entry: e })}
                       />
                     )}
                   </TableCell>
@@ -464,6 +480,7 @@ export function FolderView({ path }: { path: string }) {
         </div>
       )}
 
+      {dialog?.kind === "share" && <ShareDialog entry={dialog.entry} onClose={() => setDialog(null)} />}
       {dialog?.kind === "mkdir" && (
         <NameDialog
           title="New folder"
@@ -592,6 +609,7 @@ function RowMenu(props: {
   onMove: () => void;
   onCopy: () => void;
   onDelete: () => void;
+  onShare: () => void;
 }) {
   const { entry: e, readOnly } = props;
   // Dialogs open once the menu has closed: while it closes, the menu still
@@ -628,6 +646,10 @@ function RowMenu(props: {
             <DropdownMenuSeparator />
           </>
         )}
+        <DropdownMenuItem onSelect={dialog(props.onShare)}>
+          <Link2 /> Share
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         {!readOnly && (
           <DropdownMenuItem onSelect={dialog(props.onRename)}>
             <Pencil /> Rename

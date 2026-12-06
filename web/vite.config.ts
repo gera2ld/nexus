@@ -20,8 +20,13 @@ export default defineConfig({
   base: "/ui/",
   plugins: [react(), tailwindcss(), keepMarker],
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
-  build: { outDir, emptyOutDir: true },
+  build: {
+    outDir,
+    emptyOutDir: true,
+    // share.html is the viewer that share links open with ?view.
+    rollupOptions: { input: { main: path.resolve(__dirname, "index.html"), share: path.resolve(__dirname, "share.html") } },
+  },
   server: {
-    proxy: { "/api": nexus, "/dav": nexus },
+    proxy: { "/api": nexus, "/dav": nexus, "/s/": nexus },
   },
 });

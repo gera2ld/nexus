@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { CalendarDays, Contact, ExternalLink, FolderOpen, HardDrive, Users } from "lucide-react";
+import { CalendarDays, Contact, ExternalLink, FolderOpen, HardDrive, Link2, Users } from "lucide-react";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import { ApiError, realm } from "@/api/client";
 import { Layout, Loading, NotFound, type NavItem } from "@/components/Layout";
@@ -14,6 +14,7 @@ import { Settings } from "@/pages/Settings";
 import { Files } from "@/pages/files/Files";
 import { Collections } from "@/pages/Collections";
 import { Overview } from "@/pages/Overview";
+import { Shares } from "@/pages/Shares";
 import { SignIn } from "@/pages/SignIn";
 import "./index.css";
 
@@ -33,6 +34,7 @@ const accountNav: (NavItem & { service?: "calendars" | "contacts" })[] = [
   // Calendars and contacts are mostly for sync apps; their pages sit in the account menu.
   { to: "/account/calendars", label: "Calendars", icon: CalendarDays, menu: true, service: "calendars" },
   { to: "/account/contacts", label: "Contacts", icon: Contact, menu: true, service: "contacts" },
+  { to: "/account/shares", label: "Share links", icon: Link2, menu: true },
 ];
 
 const adminNav: NavItem[] = [
@@ -67,6 +69,7 @@ const router = createBrowserRouter(
             { path: "account/settings", element: <Settings /> },
             { path: "account/calendars", element: <Collections key="calendars" kind="calendars" /> },
             { path: "account/contacts", element: <Collections key="addressbooks" kind="addressbooks" /> },
+            { path: "account/shares", element: <Shares /> },
             // /files shows the mounts too, so there's nothing to redirect.
             { path: "files", element: <Files /> },
             { path: "files/:uid/*", element: <Files /> },

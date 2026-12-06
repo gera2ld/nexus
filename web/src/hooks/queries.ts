@@ -29,3 +29,10 @@ export function useAction<A, R>(fn: (a: A) => Promise<R>, keys: string[], done?:
     },
   });
 }
+
+/** Share links; with a target, only those to that mount and path. */
+export const useShares = (target?: { mount: string; path: string }) =>
+  useQuery({
+    queryKey: ["shares", target?.mount ?? "", target?.path ?? ""],
+    queryFn: () => unwrap(api.GET("/shares", { params: { query: target ?? {} } })),
+  });

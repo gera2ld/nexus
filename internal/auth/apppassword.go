@@ -157,6 +157,13 @@ func (a *AppPassword) Wrap(next http.Handler) http.Handler {
 		email, secret, ok := r.BasicAuth()
 		if !ok {
 			setMeta(ctx, "signin", SignInNone)
+			if embedded(r) {
+				// A page's image, stylesheet, script or fetch: a Basic
+				// challenge would open a password prompt for it, and a
+				// stylesheet waiting on one holds up the page's scripts.
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
 			Challenge(w)
 			return
 		}
@@ -282,6 +289,13 @@ func hasAnyScope(have, want []string) bool {
 		}
 	}
 	return false
+}
+
+// embedded reports whether a browser sent r for something inside a page
+// rather than for a page itself. DAV clients send no Sec-Fetch-Dest.
+func embedded(r *http.Request) bool {
+	d := r.Header.Get("Sec-Fetch-Dest")
+	return d != "" && d != "document"
 }
 
 // Challenge writes a 401 asking for Basic credentials.

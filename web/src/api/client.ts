@@ -10,6 +10,7 @@ export type OptionInfo = components["schemas"]["OptionInfo"];
 export type AdminMount = components["schemas"]["AdminMount"];
 export type AdminUser = components["schemas"]["AdminUser"];
 export type Listing = components["schemas"]["Listing"];
+export type Share = components["schemas"]["Share"];
 type Problem = components["schemas"]["ErrorModel"];
 
 /**

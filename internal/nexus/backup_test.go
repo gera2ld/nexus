@@ -13,6 +13,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
+	"nexus/internal/auth"
 	"nexus/internal/schema"
 	"nexus/internal/storage"
 	"nexus/internal/store"
@@ -37,7 +38,7 @@ func serverAt(t *testing.T, dir string) *server {
 	mounts.Bind(app)
 	t.Cleanup(mounts.Close)
 	st := store.New(app)
-	mount(r, app, newHandler(app, st, mounts), st, mounts)
+	mount(r, app, st, mounts, auth.NewLimiter(MaxFailedSignIns, FailedSignInWindow))
 	if s.mux, err = r.BuildMux(); err != nil {
 		t.Fatal(err)
 	}

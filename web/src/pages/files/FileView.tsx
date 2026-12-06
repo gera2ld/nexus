@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Code, Eye, ExternalLink, File, Save } from "lucide-react";
+import { Code, Eye, ExternalLink, File, Link2, Save } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useBlocker, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -19,33 +19,11 @@ import { Button } from "@/components/ui/button";
 import { formatSize, formatTime } from "@/lib/format";
 import { FolderView } from "./Files";
 import { Crumbs, useReadOnly } from "./common";
-import type { PreviewKind } from "./Preview";
+import { ShareDialog } from "./ShareDialog";
+import { EDIT_LIMIT, kindOf, looksBinary, OPEN_LIMIT, SNIFF_BYTES, type PreviewKind } from "./kinds";
 
 const Editor = lazy(() => import("./Editor"));
 const Preview = lazy(() => import("./Preview"));
-
-/** Files over this open read-only (docs/WEB.md). */
-const EDIT_LIMIT = 5 << 20;
-/** Files over this aren't loaded into the page at all; they'd stall the tab. */
-const OPEN_LIMIT = 50 << 20;
-/** How much of an unknown file is read to tell text from binary. */
-const SNIFF_BYTES = 8192;
-
-type Kind = "image" | "video" | "audio" | "pdf" | PreviewKind | "text" | "unknown";
-
-/** What a file is from its type; "unknown" files are sniffed for text. */
-function kindOf(e: Entry): Kind {
-  const t = e.type.split(";")[0].trim().toLowerCase();
-  if (t.startsWith("image/")) return "image";
-  if (t.startsWith("video/")) return "video";
-  if (t.startsWith("audio/")) return "audio";
-  if (t === "application/pdf") return "pdf";
-  if (t === "text/markdown" || /\.(md|markdown)$/i.test(e.name)) return "markdown";
-  if (t === "text/html" || /\.html?$/i.test(e.name)) return "html";
-  if (t.startsWith("text/") || /[/+](json|xml|yaml|toml|javascript|ecmascript|x-sh|x-shellscript|sql|graphql|x-ndjson)$/.test(t))
-    return "text";
-  return "unknown";
-}
 
 /** A file on the Files page: a preview, the editor for text, or a download. */
 export function FileView({ path }: { path: string }) {
@@ -68,7 +46,7 @@ export function FileView({ path }: { path: string }) {
     );
   }
   const e = st.data;
-  const kind = kindOf(e);
+  const kind = kindOf(e.type, e.name);
   // The raw file is read with the session cookie; the ETag in the address
   // makes the browser fetch it again after a change.
   const src = `${rawPath(path)}?v=${encodeURIComponent(e.etag)}`;
@@ -95,6 +73,7 @@ export function FileView({ path }: { path: string }) {
 }
 
 function FileHeader({ entry: e, children }: { entry: Entry; children?: React.ReactNode }) {
+  const [sharing, setSharing] = useState(false);
   return (
     <div className="mb-4 grid shrink-0 gap-3">
       <Crumbs path={e.path} />
@@ -103,6 +82,10 @@ function FileHeader({ entry: e, children }: { entry: Entry; children?: React.Rea
           {formatSize(e.size)} · {formatTime(e.modified)}
         </span>
         {children}
+        <Button variant="outline" size="sm" onClick={() => setSharing(true)}>
+          <Link2 /> Share
+        </Button>
+        {sharing && <ShareDialog entry={e} onClose={() => setSharing(false)} />}
         <Button variant="outline" size="sm" asChild>
           <a href={rawPath(e.path)} target="_blank" rel="noreferrer">
             <ExternalLink /> Raw
@@ -130,7 +113,7 @@ type Loaded = { ok: true; text: string; etag: string } | { ok: false; why: strin
 async function load(e: Entry, sniff: boolean): Promise<Loaded> {
   if (sniff && e.size > 0) {
     const head = await readText(e.path, SNIFF_BYTES);
-    if (head.bytes.includes(0)) return { ok: false, why: "No preview for this kind of file." };
+    if (looksBinary(head.bytes)) return { ok: false, why: "No preview for this kind of file." };
   }
   if (e.size > OPEN_LIMIT)
     return { ok: false, why: `This file is too large to open here (${formatSize(e.size)}). Open it with Raw instead.` };

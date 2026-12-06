@@ -119,9 +119,10 @@ Full design: [WEB.md](WEB.md).
   text file in a code editor (Monaco) with conflict detection on save.
 - **Raw links** (`/dav/files/…`) open in a browser tab with the right content
   type. They're sandboxed, so an HTML file's scripts don't run there.
-- **Share links** (`/s/{token}/…`, designed, not built) for a file or a folder, public or with a
-  password, optionally expiring. A shared folder with an `index.html` is a
-  published website; its relative paths are its author's job.
+- **Share links** (`/s/{token}/…`) for a file or a folder, public or with a
+  password, optionally expiring. A shared file opens in Nexus's viewer or
+  as the file itself. A shared folder with an `index.html` is a published
+  website; its relative paths are its author's job.
 - Not yet: thumbnails, search, large-file and folder uploads.
 
 ## 4. Out of scope for the initial release

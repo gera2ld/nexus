@@ -1,0 +1,177 @@
+import { Code, Download, ExternalLink, Eye, File } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { formatSize, formatTime } from "@/lib/format";
+import { kindOf, looksBinary, OPEN_LIMIT, SNIFF_BYTES, type Kind } from "@/pages/files/kinds";
+
+const Editor = lazy(() => import("@/pages/files/Editor"));
+const Preview = lazy(() => import("@/pages/files/Preview"));
+
+// Not the app's Loading: that module pulls in the dashboard's sign-in.
+const Loading = () => <p className="text-sm text-muted-foreground">Loading…</p>;
+
+type Info = { name: string; type: string; size: number; modified?: Date; kind: Kind };
+type Text = { ok: true; text: string } | { ok: false; why: string };
+
+/** The shared file: the page's own address, without ?view. */
+const raw = location.pathname;
+const name = decodeURIComponent(raw.slice(raw.lastIndexOf("/") + 1));
+
+async function head(): Promise<Info> {
+  const r = await fetch(raw, { method: "HEAD" });
+  if (!r.ok) throw new Error(r.status === 404 ? "This link doesn't work anymore." : `The file can't be opened (${r.status}).`);
+  const type = r.headers.get("Content-Type") ?? "";
+  const lm = r.headers.get("Last-Modified");
+  return {
+    name,
+    type,
+    size: Number(r.headers.get("Content-Length") ?? 0),
+    modified: lm ? new Date(lm) : undefined,
+    kind: kindOf(type, name),
+  };
+}
+
+async function loadText(info: Info): Promise<Text> {
+  if (info.kind === "unknown" && info.size > 0) {
+    const r = await fetch(raw, { headers: { Range: `bytes=0-${SNIFF_BYTES - 1}` } });
+    if (looksBinary(new Uint8Array(await r.arrayBuffer()))) return { ok: false, why: "There's no preview for this kind of file." };
+  }
+  if (info.size > OPEN_LIMIT) return { ok: false, why: "This file is too large to show here." };
+  const r = await fetch(raw);
+  if (!r.ok) return { ok: false, why: `The file can't be opened (${r.status}).` };
+  try {
+    return { ok: true, text: new TextDecoder("utf-8", { fatal: true }).decode(await r.arrayBuffer()) };
+  } catch {
+    return { ok: false, why: "This file isn't UTF-8 text, so it can't be shown here." };
+  }
+}
+
+export function ShareView() {
+  const [info, setInfo] = useState<Info | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    head().then(setInfo, (e: Error) => setError(e.message));
+  }, []);
+  useEffect(() => {
+    document.title = name;
+  }, []);
+
+  return (
+    <div className="flex h-svh flex-col">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3">
+        <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-6" />
+        <div className="mr-auto min-w-0">
+          <h1 className="truncate font-semibold">{name}</h1>
+          {info && (
+            <p className="text-sm text-muted-foreground">
+              {formatSize(info.size)} · {formatTime(info.modified)}
+            </p>
+          )}
+        </div>
+        <Button variant="outline" size="sm" asChild>
+          <a href={raw} target="_blank" rel="noreferrer">
+            <ExternalLink /> Raw
+          </a>
+        </Button>
+        <Button size="sm" asChild>
+          <a href={raw} download={name}>
+            <Download /> Download
+          </a>
+        </Button>
+      </header>
+      <main className="flex min-h-0 flex-1 flex-col p-4">
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : !info ? (
+          <Loading />
+        ) : (
+          <Body info={info} />
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Body({ info }: { info: Info }) {
+  const box = "relative grid min-h-80 flex-1 place-items-center rounded-lg border bg-muted/30 p-4";
+  const fit = "absolute inset-4 m-auto max-h-[calc(100%-2rem)] max-w-[calc(100%-2rem)]";
+  switch (info.kind) {
+    case "image":
+      return (
+        <div className={box}>
+          <img src={raw} alt={name} className={fit} />
+        </div>
+      );
+    case "video":
+      return (
+        <div className={box}>
+          <video src={raw} controls className={fit} />
+        </div>
+      );
+    case "audio":
+      return (
+        <div className={box}>
+          <audio src={raw} controls className="w-full max-w-xl" />
+        </div>
+      );
+    case "pdf":
+      return (
+        <div className={box}>
+          {/* Not sandboxed: Chrome's PDF viewer won't run in a sandbox (docs/ARCHITECTURE.md). */}
+          {/* oxlint-disable-next-line react/iframe-missing-sandbox */}
+          <iframe src={raw} title={name} className="absolute inset-0 size-full rounded-lg bg-white" />
+        </div>
+      );
+    default:
+      return <TextBody info={info} />;
+  }
+}
+
+function TextBody({ info }: { info: Info }) {
+  const [text, setText] = useState<Text | null>(null);
+  const preview = info.kind === "markdown" || info.kind === "html" ? info.kind : undefined;
+  const [source, setSource] = useState(false);
+  useEffect(() => {
+    loadText(info).then(setText, (e: Error) => setText({ ok: false, why: e.message }));
+  }, [info]);
+
+  if (!text) return <Loading />;
+  if (!text.ok)
+    return (
+      <div className="grid place-items-center gap-2 rounded-lg border border-dashed p-12 text-center text-sm text-muted-foreground">
+        <File className="size-8" />
+        <p>{text.why}</p>
+        <p>Download it to open it.</p>
+      </div>
+    );
+  return (
+    <>
+      {preview && (
+        <div className="mb-3 flex justify-end">
+          <Button variant="outline" size="sm" onClick={() => setSource((s) => !s)}>
+            {source ? (
+              <>
+                <Eye /> Preview
+              </>
+            ) : (
+              <>
+                <Code /> Source
+              </>
+            )}
+          </Button>
+        </div>
+      )}
+      <div className="min-h-80 flex-1 overflow-hidden rounded-lg border">
+        <Suspense fallback={<Loading />}>
+          {preview && !source ? (
+            <Preview kind={preview} text={text.text} base={new URL(raw, location.href).href} title={name} />
+          ) : (
+            <Editor name={name} value={text.text} readOnly onChange={() => {}} onSave={() => {}} />
+          )}
+        </Suspense>
+      </div>
+    </>
+  );
+}

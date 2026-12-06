@@ -1,11 +1,13 @@
 // The rendered view of a markdown or HTML file, in its own bundle. Nothing
-// is sanitized: the frame runs the page's scripts with an opaque origin, so
-// they can't read the app's storage, and the SameSite=Lax raw-file cookie
-// isn't sent with its requests. Relative files that need a sign-in don't
-// load (docs/WEB.md).
+// is sanitized: the document goes to public/preview.html, which runs it
+// with an opaque origin, so its scripts can't read the app's storage and
+// the app's cookies aren't sent with its requests. Relative files that need
+// a sign-in don't load (docs/WEB.md). A srcdoc frame wouldn't do: it
+// inherits the app's CSP, which blocks inline scripts.
 import { marked } from "marked";
+import { useEffect, useRef } from "react";
 
-export type PreviewKind = "markdown" | "html";
+import type { PreviewKind } from "./kinds";
 
 const MARKDOWN_STYLE = `
 :root { color-scheme: light dark; }
@@ -33,11 +35,28 @@ function documentFor(kind: PreviewKind, text: string, base: string) {
   return doctype + head + text.slice(doctype.length);
 }
 
-export default function Preview({ kind, text, base, title }: { kind: PreviewKind; text: string; base: string; title: string }) {
+export default function Preview(props: { kind: PreviewKind; text: string; base: string; title: string }) {
+  const doc = documentFor(props.kind, props.text, props.base);
+  // A new frame for each document: the frame writes only the first it gets.
+  return <Frame key={doc} doc={doc} {...props} />;
+}
+
+function Frame({ doc, kind, title }: { doc: string; kind: PreviewKind; title: string }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      const w = frame.current?.contentWindow;
+      // The frame's origin is opaque, so "*" is the only target that reaches it.
+      if (w && e.source === w && e.data === "nexus-preview-ready") w.postMessage(doc, "*");
+    };
+    addEventListener("message", onMessage);
+    return () => removeEventListener("message", onMessage);
+  }, [doc]);
   return (
     <iframe
+      ref={frame}
       sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
-      srcDoc={documentFor(kind, text, base)}
+      src={`${import.meta.env.BASE_URL}preview.html`}
       title={title}
       className={kind === "html" ? "size-full bg-white" : "size-full"}
     />

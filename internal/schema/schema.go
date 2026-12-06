@@ -38,4 +38,5 @@ const (
 	DAVChanges      = "dav_changes"
 	StorageAccounts = "storage_accounts"
 	Mounts          = "mounts"
+	Shares          = "shares"
 )

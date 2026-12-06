@@ -416,6 +416,49 @@
         ],
         "type": "object"
       },
+      "CreateShareInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/nexus/schemas/CreateShareInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "expires": {
+            "description": "Optional; must be in the future",
+            "format": "date-time",
+            "type": "string"
+          },
+          "listing": {
+            "description": "Folders only",
+            "type": "boolean"
+          },
+          "mount": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "password": {
+            "description": "Optional",
+            "maxLength": 72,
+            "type": "string"
+          },
+          "path": {
+            "description": "A file or folder inside the mount; not the mount itself",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "mount",
+          "path"
+        ],
+        "type": "object"
+      },
       "Entry": {
         "additionalProperties": false,
         "properties": {
@@ -700,6 +743,72 @@
         ],
         "type": "object"
       },
+      "Share": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/nexus/schemas/Share.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "dir": {
+            "description": "Whether it shares a folder",
+            "type": "boolean"
+          },
+          "expires": {
+            "description": "Empty: never",
+            "type": "string"
+          },
+          "hasPassword": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastAccess": {
+            "type": "string"
+          },
+          "listing": {
+            "description": "Folders only: list the files when there's no index.html",
+            "type": "boolean"
+          },
+          "mount": {
+            "type": "string"
+          },
+          "path": {
+            "description": "Inside the mount, e.g. /photos or /notes.md",
+            "type": "string"
+          },
+          "url": {
+            "description": "The link: a folder's site or listing, or the file itself",
+            "type": "string"
+          },
+          "viewUrl": {
+            "description": "Files only: the file in Nexus's viewer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mount",
+          "path",
+          "dir",
+          "url",
+          "expires",
+          "hasPassword",
+          "listing",
+          "created",
+          "lastAccess"
+        ],
+        "type": "object"
+      },
       "StorageAccount": {
         "additionalProperties": false,
         "properties": {
@@ -909,6 +1018,33 @@
             },
             "minItems": 1,
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateShareInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/nexus/schemas/UpdateShareInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "expires": {
+            "description": "Omit to keep; empty: never",
+            "type": "string"
+          },
+          "listing": {
+            "type": "boolean"
+          },
+          "password": {
+            "description": "Omit to keep; empty removes it",
+            "maxLength": 72,
+            "type": "string"
           }
         },
         "type": "object"
@@ -2126,6 +2262,184 @@
         "summary": "Set the cookie that lets raw file links open in a new tab",
         "tags": [
           "user"
+        ]
+      }
+    },
+    "/shares": {
+      "get": {
+        "operationId": "list-shares",
+        "parameters": [
+          {
+            "description": "Only links in this mount",
+            "explode": false,
+            "in": "query",
+            "name": "mount",
+            "schema": {
+              "description": "Only links in this mount",
+              "type": "string"
+            }
+          },
+          {
+            "description": "With mount: only links to this path",
+            "explode": false,
+            "in": "query",
+            "name": "path",
+            "schema": {
+              "description": "With mount: only links to this path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Share"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List share links, newest first",
+        "tags": [
+          "shares"
+        ]
+      },
+      "post": {
+        "operationId": "create-share",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShareInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Share"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Make a share link to a file or folder",
+        "tags": [
+          "shares"
+        ]
+      }
+    },
+    "/shares/{id}": {
+      "delete": {
+        "operationId": "delete-share",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete a share link; it stops working at once",
+        "tags": [
+          "shares"
+        ]
+      },
+      "patch": {
+        "operationId": "update-share",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateShareInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Share"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Change a share link's expiry, password or listing; the link stays the same",
+        "tags": [
+          "shares"
         ]
       }
     }

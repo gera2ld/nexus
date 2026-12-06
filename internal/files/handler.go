@@ -284,8 +284,8 @@ func (c *charsetWriter) WriteHeader(code int) {
 		c.done = true
 		h := c.Header()
 		ct := h.Get("Content-Type")
-		if strings.HasPrefix(ct, "text/") && !strings.Contains(strings.ToLower(ct), "charset=") {
-			h.Set("Content-Type", ct+"; charset=utf-8")
+		if ct != "" {
+			h.Set("Content-Type", withCharset(ct))
 		}
 		// Chrome's PDF viewer refuses to run in a sandboxed document, so
 		// PDFs aren't sandboxed. The viewer runs apart from the page, so a

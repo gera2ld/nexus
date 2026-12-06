@@ -16,6 +16,7 @@ import (
 	"nexus/internal/davserver"
 	"nexus/internal/files"
 	"nexus/internal/schema"
+	"nexus/internal/share"
 	"nexus/internal/storage"
 	"nexus/internal/store"
 	"nexus/internal/web"
@@ -47,7 +48,7 @@ func Setup(app core.App) error {
 	})
 
 	st := store.New(app)
-	dav := newHandler(app, st, mounts)
+	limiter := auth.NewLimiter(MaxFailedSignIns, FailedSignInWindow)
 
 	app.OnBootstrap().BindFunc(func(e *core.BootstrapEvent) error {
 		if err := e.Next(); err != nil {
@@ -75,7 +76,7 @@ func Setup(app core.App) error {
 	})
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
-		mount(se.Router, app, dav, st, mounts)
+		mount(se.Router, app, st, mounts, limiter)
 		return se.Next()
 	})
 	return nil
@@ -85,7 +86,7 @@ func Setup(app core.App) error {
 // /dav/files): App
 // Password auth (one rate limiter for both) around the CalDAV/CardDAV server
 // and the file server.
-func newHandler(app core.App, st *store.Store, mounts *storage.Manager) http.Handler {
+func newHandler(app core.App, st *store.Store, mounts *storage.Manager, limiter *auth.Limiter) http.Handler {
 	cal := davserver.New(st)
 	fh := files.New(mounts, app.Logger())
 	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -95,14 +96,15 @@ func newHandler(app core.App, st *store.Store, mounts *storage.Manager) http.Han
 		}
 		cal.ServeHTTP(w, r)
 	})
-	limiter := auth.NewLimiter(MaxFailedSignIns, FailedSignInWindow)
 	return auth.NewAppPassword(app, limiter).Wrap(inner)
 }
 
-// mount registers every Nexus route.
-func mount(r *router.Router[*core.RequestEvent], app core.App, dav http.Handler, st *store.Store, mounts *storage.Manager) {
-	RegisterRoutes(r, dav)
+// mount registers every Nexus route. Failed App Passwords and share-link
+// passwords count towards the same limiter.
+func mount(r *router.Router[*core.RequestEvent], app core.App, st *store.Store, mounts *storage.Manager, limiter *auth.Limiter) {
+	RegisterRoutes(r, newHandler(app, st, mounts, limiter))
 	account.Register(r, app, st, mounts)
+	share.New(app, mounts, limiter, web.Viewer).Register(r)
 	web.Register(r)
 }
 

@@ -1,5 +1,5 @@
 // Package account serves the user dashboard's API at /api/nexus: the
-// signed-in user, App Passwords, calendars and address books. It is built
+// signed-in user, App Passwords, calendars, address books and share links. It is built
 // with Huma, which also generates the OpenAPI document the web app's types
 // come from (api/openapi.json). Requests use PocketBase's own user auth (a
 // token from auth-with-password); app_passwords itself stays superuser-only,
@@ -52,6 +52,7 @@ func from(ctx context.Context) caller { c, _ := ctx.Value(ctxKey{}).(caller); re
 type handlers struct {
 	app core.App
 	st  *store.Store
+	mgr *storage.Manager
 }
 
 // NewAPI builds the Huma API: the user dashboard's operations and the
@@ -70,10 +71,11 @@ func NewAPI(app core.App, st *store.Store, mgr *storage.Manager) (huma.API, *htt
 	}
 	cfg.Security = []map[string][]string{{"bearer": {}}}
 	api := humago.NewWithPrefix(mux, Prefix, cfg)
-	h := &handlers{app: app, st: st}
+	h := &handlers{app: app, st: st, mgr: mgr}
 	h.registerUser(api)
 	h.registerCollections(api)
 	h.registerSession(api)
+	h.registerShares(api)
 	admin.Register(api, app, mgr)
 	return api, mux
 }

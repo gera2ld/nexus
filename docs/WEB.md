@@ -1,7 +1,7 @@
 # Nexus — Web app
 
-The web app has a user dashboard, an admin dashboard and a file browser;
-share links are designed (§5) but not built. Calendars and contacts are
+The web app has a user dashboard, an admin dashboard, a file browser and
+share links (§5). Calendars and contacts are
 still read and edited in client apps; the dashboard only manages them.
 
 Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
@@ -68,42 +68,63 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
   and the `SameSite=Lax` raw-file cookie isn't sent. The cost: relative
   files that need a sign-in don't load in the preview. The preview shows
   unsaved edits.
+- The frame loads `preview.html`, which Nexus serves with that sandbox as
+  its CSP, and the app posts it the document to write. A `srcdoc` frame
+  would inherit the app's CSP, which blocks inline scripts.
+- A browser's request for something inside a page (`Sec-Fetch-Dest` other
+  than `document`) gets a 401 without a Basic challenge: the challenge
+  would pop up a password prompt, and a stylesheet waiting on one holds up
+  the page's scripts. DAV clients send no such header.
 
-## 5. Share links (designed, not built)
+## 5. Share links
 
 A share link gives anyone with the link read access to one file or folder,
 optionally with an expiry and a password. A shared folder with an
 `index.html` is a published website; its relative paths are its author's
-job.
+job. Links are made from the Files page and listed in the account menu.
+A link shares something inside a mount, never a whole mount.
 
 **Data:** a `shares` collection: owner and mount (both cascade on delete),
-a path, a token, an optional expiry, an optional password hash (bcrypt: a
-person types it, unlike App Passwords), whether a folder without
-`index.html` lists its files, and a throttled last-access time.
+a path, whether it was a folder, a token, an optional expiry, an optional
+password hash (bcrypt: a person types it, unlike App Passwords), whether a
+folder without `index.html` lists its files, and a throttled last-access
+time. Deleting a link is how it's revoked.
 
 - **Tokens** are 128-bit random and stored as they are, so the dashboard can
   show a link again. A leaked database leaks the links; the alternative was
   links shown only once.
 
-**Serving `/s/{token}/…`** (`GET` and `HEAD`, no sign-in):
+**Two addresses for a file:** `/s/{token}/{name}` is the file itself, and
+`?view` on it is Nexus's viewer (`share.html`, its own small bundle without
+the dashboard), with the same previews as the Files page and a download
+button. The dashboard hands out the viewer address for files. The query
+keeps both under the share's cookie path. A folder's link is the site or
+listing itself; a listing links files to their viewer.
 
-- Unknown, expired or revoked tokens are 404, not 403, so tokens can't be
+**Serving `/s/{token}/…`** (no sign-in):
+
+- Unknown, expired or deleted tokens are 404, not 403, so tokens can't be
   probed.
-- The path is cleaned and must stay inside the shared folder.
+- The path is cleaned and must stay inside the shared folder. A file is
+  served only under its own name; the bare token redirects there.
 - A folder redirects to its trailing-slash form so relative links resolve,
   then serves `index.html`, a listing or 404; a missing file serves the
   share's `404.html` if it has one.
 - **Headers:** `Content-Security-Policy: sandbox allow-scripts allow-forms
-  allow-popups allow-downloads`. Without `allow-same-origin` the page has an
-  opaque origin: its scripts run but can't read the dashboard's storage,
-  send the session cookie or use another share's password cookie. The cost:
-  no `localStorage`, IndexedDB or cookies for published pages; if that's
-  ever needed, shares move to a second hostname. Also
+  allow-popups allow-downloads` on every file but PDF (Chrome won't render
+  it sandboxed). Without `allow-same-origin` the page has an opaque origin:
+  its scripts run but can't read the dashboard's storage or another link's
+  files. The cost: no `localStorage`, IndexedDB or cookies for published
+  pages; if that's ever needed, shares move to a second hostname. Also
   `Referrer-Policy: no-referrer` (the token mustn't leak) and `nosniff`.
-- **Passwords:** a form on Nexus's own page; success sets a cookie scoped to
-  `/s/{token}/` holding an HMAC over the token and an expiry, keyed by a
-  secret Nexus keeps. Changing the password invalidates old cookies. Failed
-  attempts count towards the DAV sign-in limit.
+- **Passwords:** a form on Nexus's own page, posted to the same address;
+  success sets a cookie scoped to `/s/{token}/` holding an expiry and an
+  HMAC over the token and expiry, keyed by the password's hash, so a new
+  password invalidates old cookies with no secret to manage. The cookie is
+  `SameSite=None; Secure` where the browser allows it (HTTPS or loopback):
+  a shared page's own images and scripts are requested from its opaque
+  origin, which no other cookie setting reaches. It opens nothing but that
+  link. Failed attempts count towards the DAV sign-in limit.
 - Share requests are logged with the share id, so the admin log shows who
   downloads what.
 

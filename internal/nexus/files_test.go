@@ -441,3 +441,20 @@ func TestSavedPatternsAsTheyAre(t *testing.T) {
 		}
 	}
 }
+
+// TestNoBasicChallengeForEmbeddedRequests: a page's images and stylesheets
+// get a 401 without a Basic challenge, so the browser doesn't prompt for a
+// password (and a stylesheet doesn't hold up the page's scripts).
+func TestNoBasicChallengeForEmbeddedRequests(t *testing.T) {
+	f := newFilesEnv(t)
+	for dest, want := range map[string]bool{"": true, "document": true, "style": false, "image": false, "empty": false} {
+		r := f.do("GET", f.base+"/docs/a.css", nil, func(r *http.Request) {
+			if dest != "" {
+				r.Header.Set("Sec-Fetch-Dest", dest)
+			}
+		})
+		if r.code != http.StatusUnauthorized || (r.hdr.Get("WWW-Authenticate") != "") != want {
+			t.Errorf("Sec-Fetch-Dest %q: %d, challenge %q", dest, r.code, r.hdr.Get("WWW-Authenticate"))
+		}
+	}
+}
