@@ -5,9 +5,8 @@
 // a sign-in don't load (docs/WEB.md). A srcdoc frame wouldn't do: it
 // inherits the app's CSP, which blocks inline scripts.
 import { marked } from "marked";
-import { useEffect, useRef } from "react";
-
-import type { PreviewKind } from "./kinds";
+import { useEffect, useRef, useState } from "react";
+import { tableViewer, type PreviewKind } from "./kinds";
 
 const MARKDOWN_STYLE = `
 :root { color-scheme: light dark; }
@@ -23,7 +22,7 @@ hr { border: 0; border-top: 1px solid color-mix(in srgb, currentColor 20%, trans
 `;
 
 /** The frame's document: the file, with relative links resolved against the raw folder. */
-function documentFor(kind: PreviewKind, text: string, base: string) {
+function documentFor(kind: "markdown" | "html", text: string, base: string) {
   const head = `<base href="${base.replace(/"/g, "&quot;")}" target="_blank">`;
   if (kind === "markdown") {
     const body = marked.parse(text, { async: false, gfm: true });
@@ -35,13 +34,14 @@ function documentFor(kind: PreviewKind, text: string, base: string) {
   return doctype + head + text.slice(doctype.length);
 }
 
-export default function Preview(props: { kind: PreviewKind; text: string; base: string; title: string }) {
-  const doc = documentFor(props.kind, props.text, props.base);
+export default function Preview({ kind, text, base, title }: { kind: PreviewKind; text: string; base: string; title: string }) {
+  if (kind === "table") return <TableView data={text} name={title} />;
+  const doc = documentFor(kind, text, base);
   // A new frame for each document: the frame writes only the first it gets.
-  return <Frame key={doc} doc={doc} {...props} />;
+  return <Frame key={doc} doc={doc} kind={kind} title={title} />;
 }
 
-function Frame({ doc, kind, title }: { doc: string; kind: PreviewKind; title: string }) {
+function Frame({ doc, kind, title }: { doc: string; kind: "markdown" | "html"; title: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -60,5 +60,52 @@ function Frame({ doc, kind, title }: { doc: string; kind: PreviewKind; title: st
       title={title}
       className={kind === "html" ? "size-full bg-white" : "size-full"}
     />
+  );
+}
+
+/**
+ * A CSV or TSV file in the table viewer, another site's page (docs/WEB.md).
+ * Nexus reads the file and posts it to the frame, so the viewer never needs
+ * access to Nexus; the name tells it the format. It keeps its own origin,
+ * which its messages need, and gets nothing of Nexus's.
+ */
+export function TableView({ data, name }: { data: Blob | string; name: string }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const ready = useRef(false);
+  const [error, setError] = useState("");
+  const origin = new URL(tableViewer).origin;
+
+  useEffect(() => {
+    const send = () => {
+      const blob = typeof data === "string" ? new Blob([data], { type: "text/plain" }) : data;
+      frame.current?.contentWindow?.postMessage({ type: "hypertable:load", data: blob, name }, origin);
+    };
+    // New data for a viewer that's already listening (unsaved edits).
+    if (ready.current) send();
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow || e.origin !== origin) return;
+      if (e.data?.type === "hypertable:ready") {
+        ready.current = true;
+        send();
+      } else if (e.data?.type === "hypertable:loaded") {
+        setError(e.data.ok ? "" : String(e.data.error ?? "The table viewer couldn't read this file."));
+      }
+    };
+    addEventListener("message", onMessage);
+    return () => removeEventListener("message", onMessage);
+  }, [data, name, origin]);
+
+  return (
+    <div className="flex size-full flex-col">
+      {error && (
+        <p role="alert" className="p-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {/* The viewer is another origin, so allow-same-origin keeps it on its own origin, never Nexus's;
+          the sandbox still stops it navigating the app or opening popups. */}
+      {/* oxlint-disable-next-line react/iframe-missing-sandbox */}
+      <iframe ref={frame} src={tableViewer} sandbox="allow-scripts allow-same-origin" title={name} className="min-h-0 w-full flex-1" />
+    </div>
   );
 }

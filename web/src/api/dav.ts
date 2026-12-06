@@ -140,6 +140,13 @@ export async function readText(p: string, range?: number): Promise<{ text: strin
   return { text: new TextDecoder().decode(bytes), etag: r.headers.get("ETag") ?? "", bytes };
 }
 
+/** Reads a whole file as a Blob, for files too large to decode as text. */
+export async function readBlob(p: string): Promise<Blob> {
+  const r = await send("GET", p, { cache: "no-store" });
+  if (!r.ok) await fail(r, "Couldn't read the file");
+  return r.blob();
+}
+
 /**
  * Saves text. With an ETag the save fails with a 412 DavError if the file
  * changed since; without one it overwrites. Returns the new ETag.

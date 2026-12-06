@@ -3,7 +3,7 @@ import { Code, Eye, ExternalLink, File, Link2, Save } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useBlocker, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { DavError, parentOf, rawPath, rawURL, readText, stat, writeText, type Entry } from "@/api/dav";
+import { DavError, parentOf, rawPath, rawURL, readBlob, readText, stat, writeText, type Entry } from "@/api/dav";
 import { Confirm } from "@/components/Confirm";
 import { Loading } from "@/components/Layout";
 import {
@@ -24,6 +24,7 @@ import { EDIT_LIMIT, kindOf, looksBinary, OPEN_LIMIT, SNIFF_BYTES, type PreviewK
 
 const Editor = lazy(() => import("./Editor"));
 const Preview = lazy(() => import("./Preview"));
+const TableView = lazy(() => import("./Preview").then((m) => ({ default: m.TableView })));
 
 /** A file on the Files page: a preview, the editor for text, or a download. */
 export function FileView({ path }: { path: string }) {
@@ -50,7 +51,9 @@ export function FileView({ path }: { path: string }) {
   // The raw file is read with the session cookie; the ETag in the address
   // makes the browser fetch it again after a change.
   const src = `${rawPath(path)}?v=${encodeURIComponent(e.etag)}`;
-  if (kind === "markdown" || kind === "html") return <TextFile entry={e} sniff={false} preview={kind} />;
+  // The table viewer takes files of any size; ones too large for the editor skip it.
+  if (kind === "table" && e.size > OPEN_LIMIT) return <LargeTable entry={e} />;
+  if (kind === "markdown" || kind === "html" || kind === "table") return <TextFile entry={e} sniff={false} preview={kind} />;
   if (kind === "text" || kind === "unknown") return <TextFile entry={e} sniff={kind === "unknown"} />;
   return (
     <>
@@ -93,6 +96,34 @@ function FileHeader({ entry: e, children }: { entry: Entry; children?: React.Rea
         </Button>
       </div>
     </div>
+  );
+}
+
+/** A CSV or TSV file too large to open as text: the table only, read as a Blob. */
+function LargeTable({ entry: e }: { entry: Entry }) {
+  const q = useQuery({
+    queryKey: ["dav-blob", e.path, e.etag],
+    queryFn: () => readBlob(e.path),
+    retry: false,
+    gcTime: 0,
+    staleTime: Infinity,
+  });
+  return (
+    <>
+      <FileHeader entry={e} />
+      <p className="mb-3 text-sm text-muted-foreground">This file is too large for the editor, so it opens as a table only.</p>
+      <div className="min-h-80 flex-1 overflow-hidden rounded-lg border">
+        {q.data ? (
+          <Suspense fallback={<Loading />}>
+            <TableView data={q.data} name={e.name} />
+          </Suspense>
+        ) : (
+          <div className="p-4">
+            <Loading error={q.error} />
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 

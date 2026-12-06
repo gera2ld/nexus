@@ -4,6 +4,7 @@ package nexus
 import (
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -39,6 +40,11 @@ func Setup(app core.App) error {
 	sealer, err := storage.NewSealer(os.Getenv(storage.KeyEnv))
 	if err != nil {
 		return err
+	}
+	if addr, ok := os.LookupEnv(web.TableViewerEnv); ok {
+		if err := web.SetTableViewer(strings.TrimSpace(addr)); err != nil {
+			return err
+		}
 	}
 	mounts := storage.NewManager(app, sealer)
 	mounts.Bind(app)

@@ -16,8 +16,8 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
 | API | Huma generates `api/openapi.json` from the Go handlers; the app's types are generated from it, so a breaking server change fails the app's build |
 | Files page | `/files/{uid}/…` mirrors the raw `/dav/files/{uid}/…`; the two never redirect to each other |
 | Published folders | Share links at `/s/{token}/…` on the main domain, sandboxed without `allow-same-origin` (§5). No subdomains |
-| Editor | Monaco for every text file, loaded only when a file is opened; markdown and HTML open rendered, with a toggle to the source |
-| Deferred | Thumbnails, search, large-file and folder uploads, CSV/TSV tables (likely an embedded viewer from another project) |
+| Editor | Monaco for every text file, loaded only when a file is opened; markdown and HTML open rendered, CSV and TSV as a table, with a toggle to the source |
+| Deferred | Thumbnails, search, large-file and folder uploads |
 
 ## 2. Signing in
 
@@ -71,6 +71,14 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
 - The frame loads `preview.html`, which Nexus serves with that sandbox as
   its CSP, and the app posts it the document to write. A `srcdoc` frame
   would inherit the app's CSP, which blocks inline scripts.
+- **CSV and TSV** open in HyperTable, an embeddable table viewer on its own
+  origin. Nexus reads the file and posts it to the frame as a Blob, so the
+  viewer needs no access to Nexus and no CORS. The frame keeps its own
+  origin (its messages need one) and gets nothing of Nexus's; its origin
+  is added to the app's `frame-src`. It takes files of any size, so files
+  too large for the editor open as a table only, read as a Blob and never
+  decoded. The address is a setting (DEPLOY.md), so a self-hosted copy can
+  replace it.
 - A browser's request for something inside a page (`Sec-Fetch-Dest` other
   than `document`) gets a 401 without a Basic challenge: the challenge
   would pop up a password prompt, and a stylesheet waiting on one holds up

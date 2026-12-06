@@ -46,6 +46,10 @@ Keep it somewhere safe **apart from** your backups. A backup without the key
 can't open S3 mounts, and a malformed key stops Nexus at startup. Without
 any key Nexus still runs, but saving storage secrets fails.
 
+**CSV and TSV tables** come from an embeddable table viewer, HyperTable by
+default. `NEXUS_TABLE_VIEWER` points them at another copy (an https
+address), or turns them off when set empty; those files then open as text.
+
 ## 3. Run it
 
 A Compose file next to your Caddy setup:

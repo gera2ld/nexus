@@ -6,6 +6,7 @@ import { kindOf, looksBinary, OPEN_LIMIT, SNIFF_BYTES, type Kind } from "@/pages
 
 const Editor = lazy(() => import("@/pages/files/Editor"));
 const Preview = lazy(() => import("@/pages/files/Preview"));
+const TableView = lazy(() => import("@/pages/files/Preview").then((m) => ({ default: m.TableView })));
 
 // Not the app's Loading: that module pulls in the dashboard's sign-in.
 const Loading = () => <p className="text-sm text-muted-foreground">Loading…</p>;
@@ -124,14 +125,43 @@ function Body({ info }: { info: Info }) {
           <iframe src={raw} title={name} className="absolute inset-0 size-full rounded-lg bg-white" />
         </div>
       );
+    case "table":
+      // The table viewer takes files of any size; ones too large to show as text skip the source view.
+      if (info.size > OPEN_LIMIT) return <LargeTable />;
+      return <TextBody info={info} />;
     default:
       return <TextBody info={info} />;
   }
 }
 
+function LargeTable() {
+  const [data, setData] = useState<Blob | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    fetch(raw).then(
+      (r) => (r.ok ? r.blob().then(setData) : setError(`The file can't be opened (${r.status}).`)),
+      (e: Error) => setError(e.message),
+    );
+  }, []);
+  if (error)
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {error}
+      </p>
+    );
+  if (!data) return <Loading />;
+  return (
+    <div className="min-h-80 flex-1 overflow-hidden rounded-lg border">
+      <Suspense fallback={<Loading />}>
+        <TableView data={data} name={name} />
+      </Suspense>
+    </div>
+  );
+}
+
 function TextBody({ info }: { info: Info }) {
   const [text, setText] = useState<Text | null>(null);
-  const preview = info.kind === "markdown" || info.kind === "html" ? info.kind : undefined;
+  const preview = info.kind === "markdown" || info.kind === "html" || info.kind === "table" ? info.kind : undefined;
   const [source, setSource] = useState(false);
   useEffect(() => {
     loadText(info).then(setText, (e: Error) => setText({ ok: false, why: e.message }));
