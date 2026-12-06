@@ -389,25 +389,31 @@ export function FolderView({ path }: { path: string }) {
       <HeaderCrumbs>
         <Crumbs path={path} />
       </HeaderCrumbs>
-      <div className="mb-4 flex shrink-0 flex-wrap items-center justify-end gap-3">
+      {/* As tall as a button even when none are shown (the top level, a read-only mount), so the table doesn't shift. */}
+      <div className="mb-4 flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-3">
+        <span className="text-sm text-muted-foreground tabular-nums">
+          {q.data && `${entries.length} ${entries.length === 1 ? "item" : "items"}`}
+        </span>
+        {/* Phones show the buttons as icons, so they stay on the count's line. */}
         <div className="flex gap-2">
           {/* A mount itself can't be shared, only what's in it. */}
           {path.split("/").length > 3 && (
             <Button
               variant="outline"
               size="sm"
+              title="Share"
               onClick={() => setDialog({ kind: "share", entry: { path, name: path.split("/").at(-2)!, dir: true } })}
             >
-              <Link2 /> Share
+              <Link2 /> <span className="max-sm:sr-only">Share</span>
             </Button>
           )}
           {!readOnly && (
             <>
-              <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "mkdir" })}>
-                <FolderPlus /> New folder
+              <Button variant="outline" size="sm" title="New folder" onClick={() => setDialog({ kind: "mkdir" })}>
+                <FolderPlus /> <span className="max-sm:sr-only">New folder</span>
               </Button>
-              <Button size="sm" onClick={() => picker.current?.click()}>
-                <Upload /> Upload
+              <Button size="sm" title="Upload" onClick={() => picker.current?.click()}>
+                <Upload /> <span className="max-sm:sr-only">Upload</span>
               </Button>
               <input
                 ref={picker}
