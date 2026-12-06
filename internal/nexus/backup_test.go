@@ -83,7 +83,7 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := a.app.CreateBackup(context.Background(), "nexus.zip"); err != nil {
+	if err := a.app.WithContext(context.Background()).CreateBackup("nexus.zip"); err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
 	dstDir := t.TempDir()

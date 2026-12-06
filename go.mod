@@ -3,9 +3,9 @@ module nexus
 go 1.27.4
 
 require (
-	ganigeorgiev.com/pocketbase/dbx v1.13.0
+	ganigeorgiev.com/pocketbase/dbx v1.14.0
 	ganigeorgiev.com/pocketbase/ozzo-validation/v4 v4.4.1
-	ganigeorgiev.com/pocketbase/pocketbase v0.42.3
+	ganigeorgiev.com/pocketbase/pocketbase v0.43.0
 	github.com/danielgtaylor/huma/v2 v2.41.0
 	github.com/emersion/go-ical v0.0.0-20250609112844-439c63cef608
 	github.com/emersion/go-vcard v0.0.0-20260618161152-d854b7e0e2d3

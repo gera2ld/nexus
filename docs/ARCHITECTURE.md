@@ -33,7 +33,7 @@ the old auth proxy goes away.
 | Area | Choice | Notes |
 |---|---|---|
 | Language / runtime | Go | |
-| Application framework | PocketBase v0.42, used as a Go library | Module path `ganigeorgiev.com/pocketbase/pocketbase` (the GitHub path stops at v0.40.6). Users, auth, admin UI |
+| Application framework | PocketBase v0.43, used as a Go library | Module path `ganigeorgiev.com/pocketbase/pocketbase` (the GitHub path stops at v0.40.6). Users, auth, admin UI |
 | Database | SQLite via PocketBase | |
 | CalDAV / CardDAV | `internal/dav`: a copy of `emersion/go-webdav` v0.8.0 plus Nexus extensions | See §9 |
 | WebDAV files | `golang.org/x/net/webdav` | The same approach as `rclone serve webdav` |
