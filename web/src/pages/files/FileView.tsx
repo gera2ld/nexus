@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { formatSize, formatTime } from "@/lib/format";
+import { EntryMenu } from "./actions";
 import { FolderView } from "./Files";
 import { Crumbs, useReadOnly } from "./common";
 import { ShareDialog } from "./ShareDialog";
@@ -79,7 +80,10 @@ function FileHeader({ entry: e, children }: { entry: Entry; children?: React.Rea
   const [sharing, setSharing] = useState(false);
   return (
     <div className="mb-4 grid shrink-0 gap-3">
-      <Crumbs path={e.path} />
+      <div className="flex min-w-0 items-center gap-1">
+        <Crumbs path={e.path} />
+        <EntryMenu entry={e} size="icon-xs" />
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-auto text-sm text-muted-foreground">
           {formatSize(e.size)} · {formatTime(e.modified)}

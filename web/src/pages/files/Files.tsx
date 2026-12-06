@@ -1,47 +1,23 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowUp,
-  ChevronRight,
-  Copy,
-  ExternalLink,
-  File,
-  Folder,
-  FolderInput,
-  FolderPlus,
-  Link2,
-  MoreHorizontal,
-  Pencil,
-  Search,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronRight, Copy, File, Folder, FolderInput, FolderPlus, Link2, Search, Trash2, Upload, X } from "lucide-react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
-import { badName, list, mkcol, mountOf, parentOf, rawPath, remove, setUser, transfer, upload, type Entry } from "@/api/dav";
+import { mkcol, remove, setUser, transfer, upload, type Entry } from "@/api/dav";
 import { Confirm } from "@/components/Confirm";
 import { MountIcon } from "@/lib/storage";
 import { Loading, NotFound } from "@/components/Layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useMe } from "@/hooks/queries";
 import { useAuth } from "@/lib/auth";
 import { formatSize, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { Crumbs, useFilesLink, useReadOnly } from "./common";
+import { DestinationDialog, EntryMenu, NameDialog } from "./actions";
+import { Crumbs, useFilesLink, useListing, useReadOnly } from "./common";
 import { FileView } from "./FileView";
 import { ShareDialog, type Shareable } from "./ShareDialog";
 
@@ -53,14 +29,19 @@ import { ShareDialog, type Shareable } from "./ShareDialog";
 export function Files() {
   const { account } = useAuth();
   const params = useParams();
+  const [treeWidth, setTreeWidth] = useTreeWidth();
   if (params.uid && params.uid !== account?.id) return <NotFound home="/" />;
   setUser(account!.id);
   const p = "/" + (params["*"] ?? "");
   const folder = p.endsWith("/");
   return (
-    <div className="grid min-h-0 flex-1 gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
-      <aside className="hidden min-h-0 md:flex md:flex-col">
+    <div
+      className="grid min-h-0 flex-1 gap-6 md:grid-cols-[var(--tree-w)_minmax(0,1fr)]"
+      style={{ "--tree-w": `${treeWidth}px` } as React.CSSProperties}
+    >
+      <aside className="relative hidden min-h-0 md:flex md:flex-col">
         <Tree current={p} />
+        <ResizeHandle width={treeWidth} onChange={setTreeWidth} />
       </aside>
       <section className="flex min-h-0 min-w-0 flex-col overflow-y-auto">
         {folder ? <FolderView key={p} path={p} /> : <FileView key={p} path={p} />}
@@ -71,7 +52,64 @@ export function Files() {
 
 // ---- the tree ----
 
-export const useListing = (p: string, enabled = true) => useQuery({ queryKey: ["dav", p], queryFn: () => list(p), enabled, retry: false });
+const treeWidthKey = "nexus.treeWidth";
+const defaultTreeWidth = 224;
+const clampTreeWidth = (w: number) => Math.round(Math.min(Math.max(w, 160), Math.max(240, window.innerWidth * 0.6)));
+
+/** The tree's width, remembered in this browser. */
+function useTreeWidth() {
+  const [width, setWidth] = useState(() => {
+    const saved = Number(localStorage.getItem(treeWidthKey));
+    return saved ? clampTreeWidth(saved) : defaultTreeWidth;
+  });
+  const set = (w: number) => {
+    const c = clampTreeWidth(w);
+    setWidth(c);
+    localStorage.setItem(treeWidthKey, String(c));
+  };
+  return [width, set] as const;
+}
+
+/** The divider in the gap right of the tree: drag it, or focus it and use the arrow keys; double-click resets it. */
+function ResizeHandle({ width, onChange }: { width: number; onChange: (w: number) => void }) {
+  const drag = useRef<{ x: number; width: number } | null>(null);
+  return (
+    <div
+      // A focusable, keyboard-driven splitter is an ARIA separator; <hr> can't be one.
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize the file tree"
+      aria-valuenow={width}
+      aria-valuemin={160}
+      tabIndex={0}
+      className="group absolute inset-y-0 -right-4 z-10 flex w-2 cursor-col-resize touch-none justify-center outline-none"
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { x: e.clientX, width };
+        document.body.style.cursor = "col-resize";
+      }}
+      onPointerMove={(e) => {
+        if (drag.current) onChange(drag.current.width + e.clientX - drag.current.x);
+      }}
+      onPointerUp={() => {
+        drag.current = null;
+        document.body.style.cursor = "";
+      }}
+      onDoubleClick={() => onChange(defaultTreeWidth)}
+      onKeyDown={(e) => {
+        const step = e.shiftKey ? 64 : 16;
+        if (e.key === "ArrowLeft") onChange(width - step);
+        else if (e.key === "ArrowRight") onChange(width + step);
+        else return;
+        e.preventDefault();
+      }}
+    >
+      <div className="h-full w-px bg-transparent transition-colors group-hover:bg-border group-focus-visible:bg-ring group-active:bg-ring" />
+    </div>
+  );
+}
 
 /** The folders above p, outermost first: "/a/b/c.txt" → "/a/", "/a/b/". */
 const ancestors = (p: string) => {
@@ -161,8 +199,9 @@ function Tree({ current }: { current: string }) {
       >
         Files
       </Link>
-      <div className="mt-1 min-h-0 flex-1 overflow-y-auto">
-        <ul>
+      {/* Names are never cut short; long ones scroll sideways. */}
+      <div className="mt-1 min-h-0 flex-1 overflow-auto">
+        <ul className="w-max min-w-full">
           {top.data?.map((m) => (
             <TreeNode key={m.path} entry={m} current={current} depth={0} filtered={filtered} />
           ))}
@@ -196,7 +235,7 @@ function TreeNode({ entry, current, depth, filtered }: { entry: Entry; current: 
   return (
     <li hidden={filtered ? !filtered.shown(entry.path) : undefined}>
       <div
-        className={cn("flex items-center rounded-md hover:bg-accent", current === entry.path && "bg-accent font-medium")}
+        className={cn("group flex items-center rounded-md hover:bg-accent", current === entry.path && "bg-accent font-medium")}
         style={{ paddingLeft: depth * 12 }}
       >
         {entry.dir ? (
@@ -216,8 +255,7 @@ function TreeNode({ entry, current, depth, filtered }: { entry: Entry; current: 
         <Link
           to={link(entry.path)}
           aria-current={current === entry.path ? "page" : undefined}
-          className="flex min-w-0 flex-1 items-center gap-1.5 py-1 pr-2"
-          title={entry.name}
+          className="flex flex-1 items-center gap-1.5 py-1 pr-2"
         >
           {depth === 0 ? (
             <MountIcon type={type} className="size-4 shrink-0 text-muted-foreground" />
@@ -226,8 +264,19 @@ function TreeNode({ entry, current, depth, filtered }: { entry: Entry; current: 
           ) : (
             <File className="size-4 shrink-0 text-muted-foreground" />
           )}
-          <span className="truncate">{entry.name}</span>
+          <span className="whitespace-nowrap">{entry.name}</span>
         </Link>
+        {/* Pinned to the tree's right edge when it scrolls sideways; shown on hover or focus. */}
+        {depth > 0 && (
+          <div
+            className={cn(
+              "sticky right-0 shrink-0 rounded-md bg-background opacity-0 group-hover:bg-accent group-hover:opacity-100 focus-within:opacity-100 has-data-[state=open]:opacity-100",
+              current === entry.path && "bg-accent",
+            )}
+          >
+            <EntryMenu entry={entry} size="icon-xs" />
+          </div>
+        )}
       </div>
       {expanded && children.length > 0 && (
         <ul>
@@ -247,7 +296,6 @@ let uploadIds = 0;
 
 type DialogState =
   | { kind: "mkdir" }
-  | { kind: "rename"; entry: Entry }
   | { kind: "move" | "copy"; entries: Entry[] }
   | { kind: "delete"; entries: Entry[] }
   | { kind: "replace"; files: File[]; names: string[] }
@@ -344,7 +392,10 @@ export function FolderView({ path }: { path: string }) {
       className={cn("flex-1 rounded-lg", dragging && "outline-2 -outline-offset-2 outline-primary outline-dashed")}
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Crumbs path={path} />
+        <div className="flex min-w-0 items-center gap-1">
+          <Crumbs path={path} />
+          <EntryMenu entry={{ path, name: path.split("/").at(-2)!, dir: true }} size="icon-xs" />
+        </div>
         <div className="flex gap-2">
           {/* A mount itself can't be shared, only what's in it. */}
           {path.split("/").length > 3 && (
@@ -467,17 +518,7 @@ export function FolderView({ path }: { path: string }) {
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground lg:table-cell">{e.dir ? "" : formatTime(e.modified)}</TableCell>
                   <TableCell>
-                    {!top && (
-                      <RowMenu
-                        entry={e}
-                        readOnly={readOnly}
-                        onRename={() => setDialog({ kind: "rename", entry: e })}
-                        onMove={() => setDialog({ kind: "move", entries: [e] })}
-                        onCopy={() => setDialog({ kind: "copy", entries: [e] })}
-                        onDelete={() => setDialog({ kind: "delete", entries: [e] })}
-                        onShare={() => setDialog({ kind: "share", entry: e })}
-                      />
-                    )}
+                    <EntryMenu entry={e} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -495,20 +536,6 @@ export function FolderView({ path }: { path: string }) {
           onClose={() => setDialog(null)}
           onSubmit={async (name) => {
             await mkcol(path + name + "/");
-            refresh();
-          }}
-        />
-      )}
-      {dialog?.kind === "rename" && (
-        <NameDialog
-          title={`Rename ${dialog.entry.name}`}
-          action="Rename"
-          initial={dialog.entry.name}
-          taken={entries.map((e) => e.name).filter((n) => n !== dialog.entry.name)}
-          onClose={() => setDialog(null)}
-          onSubmit={async (name) => {
-            if (name === dialog.entry.name) return;
-            await transfer("MOVE", dialog.entry.path, path + name + (dialog.entry.dir ? "/" : ""));
             refresh();
           }}
         />
@@ -605,224 +632,5 @@ function Uploads({ items, onClear }: { items: Upload[]; onClear: () => void }) {
         ))}
       </ul>
     </div>
-  );
-}
-
-function RowMenu(props: {
-  entry: Entry;
-  readOnly: boolean;
-  onRename: () => void;
-  onMove: () => void;
-  onCopy: () => void;
-  onDelete: () => void;
-  onShare: () => void;
-}) {
-  const { entry: e, readOnly } = props;
-  // Dialogs open once the menu has closed: while it closes, the menu still
-  // holds focus and would pull it out of the dialog's name field.
-  const pending = useRef<(() => void) | null>(null);
-  const dialog = (open: () => void) => () => {
-    pending.current = open;
-  };
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${e.name}`}>
-          <MoreHorizontal />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        onCloseAutoFocus={(ev) => {
-          const open = pending.current;
-          pending.current = null;
-          if (open) {
-            ev.preventDefault();
-            open();
-          }
-        }}
-      >
-        {!e.dir && (
-          <>
-            <DropdownMenuItem asChild>
-              <a href={rawPath(e.path)} target="_blank" rel="noreferrer">
-                <ExternalLink /> Raw
-              </a>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
-        )}
-        <DropdownMenuItem onSelect={dialog(props.onShare)}>
-          <Link2 /> Share
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        {!readOnly && (
-          <DropdownMenuItem onSelect={dialog(props.onRename)}>
-            <Pencil /> Rename
-          </DropdownMenuItem>
-        )}
-        {!readOnly && (
-          <DropdownMenuItem onSelect={dialog(props.onMove)}>
-            <FolderInput /> Move
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem onSelect={dialog(props.onCopy)}>
-          <Copy /> Copy
-        </DropdownMenuItem>
-        {!readOnly && (
-          <DropdownMenuItem variant="destructive" onSelect={dialog(props.onDelete)}>
-            <Trash2 /> Delete
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function NameDialog(props: {
-  title: string;
-  action: string;
-  initial?: string;
-  taken: string[];
-  onClose: () => void;
-  onSubmit: (name: string) => Promise<void>;
-}) {
-  const [name, setName] = useState(props.initial ?? "");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const n = name.trim();
-    const bad = badName(n) || (props.taken.includes(n) ? "Something with that name is already here." : "");
-    if (bad) return setError(bad);
-    setBusy(true);
-    try {
-      await props.onSubmit(n);
-      props.onClose();
-    } catch (err) {
-      setError((err as Error).message);
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog open onOpenChange={(o) => !o && props.onClose()}>
-      <DialogContent
-        onOpenAutoFocus={(e) => {
-          // Select the name without its extension, as file managers do.
-          e.preventDefault();
-          const el = input.current!;
-          el.focus();
-          const dot = el.value.lastIndexOf(".");
-          el.setSelectionRange(0, dot > 0 ? dot : el.value.length);
-        }}
-      >
-        <form onSubmit={submit} className="grid gap-4">
-          <DialogHeader>
-            <DialogTitle>{props.title}</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="name">Name</Label>
-            <Input
-              id="name"
-              ref={input}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setError("");
-              }}
-              aria-invalid={!!error}
-            />
-            {error && <p className="text-sm text-destructive">{error}</p>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={props.onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {props.action}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** Picks the folder to move or copy into; it can't be the top level or a read-only mount. */
-function DestinationDialog(props: {
-  kind: "move" | "copy";
-  entries: Entry[];
-  from: string;
-  onClose: () => void;
-  onPick: (dest: string) => void;
-}) {
-  const [at, setAt] = useState(props.from);
-  const q = useListing(at);
-  const me = useMe();
-  const readOnly = !mountOf(at) || !!me.data?.mounts.find((m) => m.name === mountOf(at))?.readOnly;
-  // A folder can't go inside itself.
-  const inside = props.entries.some((e) => e.dir && at.startsWith(e.path));
-  const same = props.kind === "move" && at === props.from;
-  const what = props.entries.length === 1 ? props.entries[0].name : `${props.entries.length} items`;
-  const verb = props.kind === "move" ? "Move" : "Copy";
-  return (
-    <Dialog open onOpenChange={(o) => !o && props.onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="break-all">
-            {verb} {what}
-          </DialogTitle>
-          <DialogDescription>Choose the folder to {props.kind} into.</DialogDescription>
-        </DialogHeader>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon-sm" aria-label="Up one folder" disabled={at === "/"} onClick={() => setAt(parentOf(at))}>
-            <ArrowUp />
-          </Button>
-          <code className="min-w-0 truncate text-sm">{at === "/" ? "Files" : at}</code>
-        </div>
-        <div className="h-72 overflow-y-auto rounded-md border">
-          {q.isPending ? (
-            <p className="p-4 text-sm text-muted-foreground">Listing…</p>
-          ) : q.error ? (
-            <p className="p-4 text-sm text-destructive">{q.error.message}</p>
-          ) : (
-            <ul className="divide-y text-sm">
-              {q.data
-                .filter((e) => e.dir)
-                .map((e) => (
-                  <li key={e.path}>
-                    <button
-                      type="button"
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-accent"
-                      onClick={() => setAt(e.path)}
-                    >
-                      {at === "/" ? (
-                        <MountIcon
-                          type={me.data?.mounts.find((m) => m.name === e.name)?.type}
-                          className="size-4 shrink-0 text-muted-foreground"
-                        />
-                      ) : (
-                        <Folder className="size-4 shrink-0 text-muted-foreground" />
-                      )}
-                      <span className="truncate">{e.name}</span>
-                    </button>
-                  </li>
-                ))}
-              {q.data.every((e) => !e.dir) && <li className="p-4 text-muted-foreground">No folders here.</li>}
-            </ul>
-          )}
-        </div>
-        {readOnly && at !== "/" && <p className="text-sm text-muted-foreground">This mount is read-only.</p>}
-        <DialogFooter>
-          <Button variant="outline" onClick={props.onClose}>
-            Cancel
-          </Button>
-          <Button disabled={readOnly || inside || same} onClick={() => props.onPick(at)}>
-            {verb} here
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

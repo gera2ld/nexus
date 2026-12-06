@@ -1,9 +1,13 @@
+import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { Fragment } from "react";
 import { Link } from "react-router";
-import { mountOf } from "@/api/dav";
+import { list, mountOf } from "@/api/dav";
 import { useAuth } from "@/lib/auth";
 import { useMe } from "@/hooks/queries";
+
+/** A folder's listing, cached under ["dav", p]. */
+export const useListing = (p: string, enabled = true) => useQuery({ queryKey: ["dav", p], queryFn: () => list(p), enabled, retry: false });
 
 /** The app's address for a path below /dav/files/{uid}: /files/{uid}/…. */
 export function useFilesLink() {
