@@ -394,7 +394,7 @@ export function FolderView({ path }: { path: string }) {
       onDrop={onDrop}
       className={cn("flex-1 rounded-lg", dragging && "outline-2 -outline-offset-2 outline-primary outline-dashed")}
     >
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 bg-background pb-4">
         <div className="flex min-w-0 items-center gap-1">
           <Crumbs path={path} />
           <EntryMenu entry={{ path, name: path.split("/").at(-2)!, dir: true }} size="icon-xs" />
