@@ -3,16 +3,22 @@ import { Badge } from "@/components/ui/badge";
 import { CopyField } from "@/components/CopyField";
 import { Loading, PageHeader } from "@/components/Layout";
 import { useMe } from "@/hooks/queries";
+import { Plug } from "lucide-react";
 import { Link } from "react-router";
 
-export function Overview() {
+/** What to type into sync and WebDAV apps. */
+export function Connect() {
   const me = useMe();
   if (!me.data) return <Loading error={me.error} />;
   const { id, server, email, mounts, calendars, contacts } = me.data;
   const sync = calendars && contacts ? "Calendars and contacts" : calendars ? "Calendars" : contacts ? "Contacts" : null;
   return (
     <>
-      <PageHeader title="Overview" description="What to type into your apps. Every app signs in with your email and an App Password." />
+      <PageHeader
+        title="Connect apps"
+        icon={Plug}
+        description="What to type into your apps. Every app signs in with your email and an App Password."
+      />
       <div className="grid gap-4 md:grid-cols-2">
         {sync && (
           <Card>

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, Copy, ExternalLink, Folder, FolderInput, Link2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ExternalLink, Folder, FolderInput, Link2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMe } from "@/hooks/queries";
 import { MountIcon } from "@/lib/storage";
-import { useFilesLink, useListing, useReadOnly } from "./common";
+import { Crumbs, useFilesLink, useListing, useReadOnly } from "./common";
 import { ShareDialog } from "./ShareDialog";
 
 /** What the actions need to know about a file or folder. */
@@ -30,8 +30,17 @@ export type Item = Pick<Entry, "path" | "name" | "dir">;
  * can't be changed or shared. When the page shows the item or something
  * inside it, a rename or move follows it and a delete goes up to its folder.
  */
-export function EntryMenu({ entry: e, size = "icon-sm" }: { entry: Item; size?: "icon-sm" | "icon-xs" }) {
-  const [dialog, setDialog] = useState<"rename" | "move" | "copy" | "delete" | "share" | null>(null);
+export function EntryMenu({
+  entry: e,
+  size = "icon-sm",
+  onPage = false,
+}: {
+  entry: Item;
+  size?: "icon-sm" | "icon-xs";
+  /** Beside the page's own buttons: outlined like them, without the Share and Raw they already offer. */
+  onPage?: boolean;
+}) {
+  const [dialog, setDialog] = useState<"rename" | "transfer" | "delete" | "share" | null>(null);
   const readOnly = useReadOnly(e.path);
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -56,9 +65,9 @@ export function EntryMenu({ entry: e, size = "icon-sm" }: { entry: Item; size?: 
         entry={e}
         readOnly={readOnly}
         size={size}
+        onPage={onPage}
         onRename={() => setDialog("rename")}
-        onMove={() => setDialog("move")}
-        onCopy={() => setDialog("copy")}
+        onTransfer={() => setDialog("transfer")}
         onDelete={() => setDialog("delete")}
         onShare={() => setDialog("share")}
       />
@@ -78,14 +87,13 @@ export function EntryMenu({ entry: e, size = "icon-sm" }: { entry: Item; size?: 
           }}
         />
       )}
-      {(dialog === "move" || dialog === "copy") && (
+      {dialog === "transfer" && (
         <DestinationDialog
-          kind={dialog}
           entries={[e]}
           from={parent}
+          canMove={!readOnly}
           onClose={close}
-          onPick={(dest) => {
-            const kind = dialog;
+          onPick={(kind, dest) => {
             close();
             const to = dest + e.name + slash;
             transfer(kind === "move" ? "MOVE" : "COPY", e.path, to).then(
@@ -123,9 +131,9 @@ function RowMenu(props: {
   entry: Item;
   readOnly: boolean;
   size: "icon-sm" | "icon-xs";
+  onPage: boolean;
   onRename: () => void;
-  onMove: () => void;
-  onCopy: () => void;
+  onTransfer: () => void;
   onDelete: () => void;
   onShare: () => void;
 }) {
@@ -139,7 +147,7 @@ function RowMenu(props: {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size={props.size} aria-label={`Actions for ${e.name}`}>
+        <Button variant={props.onPage ? "outline" : "ghost"} size={props.size} aria-label={`Actions for ${e.name}`}>
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
@@ -154,7 +162,7 @@ function RowMenu(props: {
           }
         }}
       >
-        {!e.dir && (
+        {!e.dir && !props.onPage && (
           <>
             <DropdownMenuItem asChild>
               <a href={rawPath(e.path)} target="_blank" rel="noreferrer">
@@ -164,22 +172,21 @@ function RowMenu(props: {
             <DropdownMenuSeparator />
           </>
         )}
-        <DropdownMenuItem onSelect={dialog(props.onShare)}>
-          <Link2 /> Share
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
+        {!props.onPage && (
+          <>
+            <DropdownMenuItem onSelect={dialog(props.onShare)}>
+              <Link2 /> Share
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
         {!readOnly && (
           <DropdownMenuItem onSelect={dialog(props.onRename)}>
             <Pencil /> Rename
           </DropdownMenuItem>
         )}
-        {!readOnly && (
-          <DropdownMenuItem onSelect={dialog(props.onMove)}>
-            <FolderInput /> Move
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem onSelect={dialog(props.onCopy)}>
-          <Copy /> Copy
+        <DropdownMenuItem onSelect={dialog(props.onTransfer)}>
+          <FolderInput /> {readOnly ? "Copy" : "Move or copy"}
         </DropdownMenuItem>
         {!readOnly && (
           <DropdownMenuItem variant="destructive" onSelect={dialog(props.onDelete)}>
@@ -261,38 +268,37 @@ export function NameDialog(props: {
   );
 }
 
-/** Picks the folder to move or copy into; it can't be the top level or a read-only mount. */
+/**
+ * Picks the folder to move or copy into, then Move here or Copy here. The
+ * destination can't be the top level, a read-only mount, the items' own
+ * folder, or inside a folder being moved.
+ */
 export function DestinationDialog(props: {
-  kind: "move" | "copy";
   entries: Item[];
   from: string;
+  /** False when the items are in a read-only mount: they can only be copied. */
+  canMove: boolean;
   onClose: () => void;
-  onPick: (dest: string) => void;
+  onPick: (kind: "move" | "copy", dest: string) => void;
 }) {
   const [at, setAt] = useState(props.from);
   const q = useListing(at);
   const me = useMe();
   const readOnly = !mountOf(at) || !!me.data?.mounts.find((m) => m.name === mountOf(at))?.readOnly;
-  // A folder can't go inside itself.
-  const inside = props.entries.some((e) => e.dir && at.startsWith(e.path));
-  const same = props.kind === "move" && at === props.from;
+  // A folder can't go inside itself, and nothing goes onto itself.
+  const blocked = readOnly || at === props.from || props.entries.some((e) => e.dir && at.startsWith(e.path));
   const what = props.entries.length === 1 ? props.entries[0].name : `${props.entries.length} items`;
-  const verb = props.kind === "move" ? "Move" : "Copy";
   return (
     <Dialog open onOpenChange={(o) => !o && props.onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="break-all">
-            {verb} {what}
+            {props.canMove ? "Move or copy" : "Copy"} {what}
           </DialogTitle>
-          <DialogDescription>Choose the folder to {props.kind} into.</DialogDescription>
+          <DialogDescription>Choose a folder.</DialogDescription>
         </DialogHeader>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon-sm" aria-label="Up one folder" disabled={at === "/"} onClick={() => setAt(parentOf(at))}>
-            <ArrowUp />
-          </Button>
-          <code className="min-w-0 truncate text-sm">{at === "/" ? "Files" : at}</code>
-        </div>
+        {/* Every folder above is a step back up. */}
+        <Crumbs path={at} onPick={setAt} />
         <div className="h-72 overflow-y-auto rounded-md border">
           {q.isPending ? (
             <p className="p-4 text-sm text-muted-foreground">Listing…</p>
@@ -306,7 +312,7 @@ export function DestinationDialog(props: {
                   <li key={e.path}>
                     <button
                       type="button"
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-accent"
+                      className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left hover:bg-accent"
                       onClick={() => setAt(e.path)}
                     >
                       {at === "/" ? (
@@ -330,9 +336,14 @@ export function DestinationDialog(props: {
           <Button variant="outline" onClick={props.onClose}>
             Cancel
           </Button>
-          <Button disabled={readOnly || inside || same} onClick={() => props.onPick(at)}>
-            {verb} here
+          <Button variant={props.canMove ? "outline" : "default"} disabled={blocked} onClick={() => props.onPick("copy", at)}>
+            Copy here
           </Button>
+          {props.canMove && (
+            <Button disabled={blocked} onClick={() => props.onPick("move", at)}>
+              Move here
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

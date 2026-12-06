@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { CalendarDays, Contact, ExternalLink, FolderOpen, HardDrive, Link2, Users } from "lucide-react";
-import { createBrowserRouter, RouterProvider } from "react-router";
+import { CalendarDays, Contact, ExternalLink, HardDrive, Link2, Plug, Users } from "lucide-react";
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { ApiError, realm } from "@/api/client";
 import { Layout, Loading, NotFound, type NavItem } from "@/components/Layout";
 import { Toaster } from "@/components/ui/sonner";
@@ -13,7 +13,7 @@ import { Storage } from "@/pages/admin/Storage";
 import { Settings } from "@/pages/Settings";
 import { Files } from "@/pages/files/Files";
 import { Collections } from "@/pages/Collections";
-import { Overview } from "@/pages/Overview";
+import { Connect } from "@/pages/Connect";
 import { Shares } from "@/pages/Shares";
 import { SignIn } from "@/pages/SignIn";
 import "./index.css";
@@ -30,8 +30,8 @@ const queryClient = new QueryClient({
 
 /** service: shown only while /me says it's on for this user. */
 const accountNav: (NavItem & { service?: "calendars" | "contacts" })[] = [
-  { to: "/files", label: "Files", icon: FolderOpen },
-  // Calendars and contacts are mostly for sync apps; their pages sit in the account menu.
+  // Files is the only page with a header link (the logo); the rest sit in the account menu.
+  { to: "/account/connect", label: "Connect apps", icon: Plug, menu: true },
   { to: "/account/calendars", label: "Calendars", icon: CalendarDays, menu: true, service: "calendars" },
   { to: "/account/contacts", label: "Contacts", icon: Contact, menu: true, service: "contacts" },
   { to: "/account/shares", label: "Share links", icon: Link2, menu: true },
@@ -55,7 +55,7 @@ function AccountLayout() {
   const nav = accountNav
     .filter((n) => !n.service || me.data?.[n.service])
     .map((n) => (n.to === "/account/shares" ? { ...n, count: shares } : n));
-  return <Layout title="Nexus" home="/" nav={nav} settings="/account/settings" />;
+  return <Layout title="Nexus" home="/files" nav={nav} settings="/account/settings" />;
 }
 
 // The user pages (/, /account and /files) and /admin are separate sign-ins (users and superusers), so each
@@ -64,11 +64,12 @@ const router = createBrowserRouter(
   realm === "users"
     ? [
         {
-          // The overview is the home page; the rest live under /account.
+          // Files is the home page; the rest live under /account.
           path: "/",
           element: <AccountLayout />,
           children: [
-            { index: true, element: <Overview /> },
+            { index: true, element: <Navigate to="/files" replace /> },
+            { path: "account/connect", element: <Connect /> },
             { path: "account/settings", element: <Settings /> },
             { path: "account/calendars", element: <Collections key="calendars" kind="calendars" /> },
             { path: "account/contacts", element: <Collections key="addressbooks" kind="addressbooks" /> },
@@ -85,7 +86,7 @@ const router = createBrowserRouter(
           path: "/admin",
           element: <Layout title="Nexus admin" home="/admin" nav={adminNav} extra={pocketbaseLink} />,
           children: [
-            // Storage is the admin home page, as the overview is the user's.
+            // Storage is the admin home page, as Files is the user's.
             { index: true, element: <Storage /> },
             { path: "mounts", element: <Mounts /> },
             { path: "*", element: <NotFound home="/admin" /> },

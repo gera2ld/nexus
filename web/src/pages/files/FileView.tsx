@@ -5,7 +5,7 @@ import { useBlocker, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { DavError, parentOf, rawPath, rawURL, readBlob, readText, stat, writeText, type Entry } from "@/api/dav";
 import { Confirm } from "@/components/Confirm";
-import { Loading } from "@/components/Layout";
+import { HeaderCrumbs, Loading } from "@/components/Layout";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -34,8 +34,10 @@ export function FileView({ path }: { path: string }) {
   if (!st.data) {
     return (
       <>
-        <Crumbs path={path} />
-        <div className="mt-4">
+        <HeaderCrumbs>
+          <Crumbs path={path} />
+        </HeaderCrumbs>
+        <div>
           {st.error ? (
             <p role="alert" className="text-sm text-destructive">
               {st.error.message}
@@ -80,10 +82,9 @@ function FileHeader({ entry: e, children }: { entry: Entry; children?: React.Rea
   const [sharing, setSharing] = useState(false);
   return (
     <div className="mb-4 grid shrink-0 gap-3">
-      <div className="flex min-w-0 items-center gap-1">
+      <HeaderCrumbs>
         <Crumbs path={e.path} />
-        <EntryMenu entry={e} size="icon-xs" />
-      </div>
+      </HeaderCrumbs>
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-auto text-sm text-muted-foreground">
           {formatSize(e.size)} · {formatTime(e.modified)}
@@ -98,6 +99,7 @@ function FileHeader({ entry: e, children }: { entry: Entry; children?: React.Rea
             <ExternalLink /> Raw
           </a>
         </Button>
+        <EntryMenu entry={e} onPage />
       </div>
     </div>
   );

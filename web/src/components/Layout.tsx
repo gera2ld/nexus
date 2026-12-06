@@ -1,4 +1,6 @@
-import { LogOut, Settings, type LucideIcon } from "lucide-react";
+import { ChevronRight, LogOut, Settings, type LucideIcon } from "lucide-react";
+import { createContext, useContext, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { avatarURL, type Account } from "@/api/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -16,6 +18,18 @@ import { cn } from "@/lib/utils";
 
 /** A header tab; with menu, it goes in the account menu instead, with its count (if any) beside it. */
 export type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean; menu?: boolean; count?: number };
+
+/** Where the page shows where it is: the header, beside the title. */
+const CrumbSlot = createContext<HTMLElement | null>(null);
+
+/**
+ * Shows the current page's place in the header: a page title, or the Files
+ * page's folder path. One page shows it at a time.
+ */
+export function HeaderCrumbs({ children }: { children: React.ReactNode }) {
+  const slot = useContext(CrumbSlot);
+  return slot ? createPortal(children, slot) : null;
+}
 
 const tabClass = (active: boolean) =>
   cn(
@@ -45,23 +59,32 @@ export function Layout({
   const tabs = nav.filter((n) => !n.menu);
   const menu = nav.filter((n) => n.menu);
   const width = fill ? "" : "max-w-5xl";
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <div className={fill ? "flex h-svh flex-col" : "min-h-svh"}>
       <header className="shrink-0 border-b">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link to={home} className="flex items-center gap-2 font-semibold">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 max-md:gap-x-4">
+          <Link to={home} className="flex shrink-0 items-center gap-2 font-semibold">
             <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-6" />
-            {title}
+            {/* Phones leave the room to the breadcrumbs. */}
+            <span className={cn(tabs.length === 0 && "max-md:sr-only")}>{title}</span>
           </Link>
-          {/* On small screens the tabs get their own row, which scrolls sideways instead of wrapping. */}
-          <nav className="order-last -mx-4 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto px-4 [scrollbar-width:none] md:order-none md:mx-0 md:w-auto md:px-0">
-            {tabs.map(({ to, label, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} className={({ isActive }) => tabClass(isActive)}>
-                <Icon className="size-4" />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
+          {tabs.length > 0 ? (
+            // On small screens the tabs get their own row, which scrolls sideways instead of wrapping.
+            <nav className="order-last -mx-4 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto px-4 [scrollbar-width:none] md:order-none md:mx-0 md:w-auto md:px-0">
+              {tabs.map(({ to, label, icon: Icon, end }) => (
+                <NavLink key={to} to={to} end={end} className={({ isActive }) => tabClass(isActive)}>
+                  <Icon className="size-4" />
+                  {label}
+                </NavLink>
+              ))}
+            </nav>
+          ) : (
+            <div className="-ml-3 flex min-w-0 flex-1 items-center gap-2">
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              <div ref={setSlot} className="flex min-w-0 flex-1 items-center gap-1 text-sm" />
+            </div>
+          )}
           <div className="ml-auto flex items-center gap-3 text-sm text-muted-foreground">
             {extra}
             {account && <AccountMenu account={account} items={menu} settings={settings} onSignOut={signOut} />}
@@ -69,7 +92,9 @@ export function Layout({
         </div>
       </header>
       <main className={cn("mx-auto w-full px-4", fill ? "flex min-h-0 flex-1 flex-col py-4" : "py-6", width)}>
-        <Outlet />
+        <CrumbSlot.Provider value={slot}>
+          <Outlet />
+        </CrumbSlot.Provider>
       </main>
     </div>
   );
@@ -165,6 +190,9 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <HeaderCrumbs>
+        <span className="truncate font-medium">{title}</span>
+      </HeaderCrumbs>
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
           {Icon && <Icon className="size-6 shrink-0 text-muted-foreground" />}

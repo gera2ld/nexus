@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Copy, File, Folder, FolderInput, FolderPlus, Link2, Search, Trash2, Upload, X } from "lucide-react";
+import { ChevronRight, File, Folder, FolderInput, FolderPlus, Link2, Search, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { mkcol, remove, setUser, transfer, upload, type Entry } from "@/api/dav";
 import { Confirm } from "@/components/Confirm";
 import { MountIcon } from "@/lib/storage";
-import { Loading, NotFound } from "@/components/Layout";
+import { HeaderCrumbs, Loading, NotFound } from "@/components/Layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -299,7 +299,7 @@ let uploadIds = 0;
 
 type DialogState =
   | { kind: "mkdir" }
-  | { kind: "move" | "copy"; entries: Entry[] }
+  | { kind: "transfer"; entries: Entry[] }
   | { kind: "delete"; entries: Entry[] }
   | { kind: "replace"; files: File[]; names: string[] }
   | { kind: "share"; entry: Shareable };
@@ -395,11 +395,10 @@ export function FolderView({ path }: { path: string }) {
       onDrop={onDrop}
       className={cn("flex min-h-0 flex-1 flex-col rounded-lg", dragging && "outline-2 -outline-offset-2 outline-primary outline-dashed")}
     >
-      <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-1">
-          <Crumbs path={path} />
-          <EntryMenu entry={{ path, name: path.split("/").at(-2)!, dir: true }} size="icon-xs" />
-        </div>
+      <HeaderCrumbs>
+        <Crumbs path={path} />
+      </HeaderCrumbs>
+      <div className="mb-4 flex shrink-0 flex-wrap items-center justify-end gap-3">
         <div className="flex gap-2">
           {/* A mount itself can't be shared, only what's in it. */}
           {path.split("/").length > 3 && (
@@ -431,6 +430,7 @@ export function FolderView({ path }: { path: string }) {
               />
             </>
           )}
+          <EntryMenu entry={{ path, name: path.split("/").at(-2)!, dir: true }} onPage />
         </div>
       </div>
 
@@ -439,13 +439,8 @@ export function FolderView({ path }: { path: string }) {
       {chosen.length > 0 && (
         <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-md border bg-muted/50 px-3 py-2 text-sm">
           <span className="mr-auto">{chosen.length} selected</span>
-          {!readOnly && (
-            <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "move", entries: chosen })}>
-              <FolderInput /> Move
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "copy", entries: chosen })}>
-            <Copy /> Copy
+          <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "transfer", entries: chosen })}>
+            <FolderInput /> {readOnly ? "Copy" : "Move or copy"}
           </Button>
           {!readOnly && (
             <Button variant="outline" size="sm" className="text-destructive" onClick={() => setDialog({ kind: "delete", entries: chosen })}>
@@ -557,14 +552,14 @@ export function FolderView({ path }: { path: string }) {
           }}
         />
       )}
-      {(dialog?.kind === "move" || dialog?.kind === "copy") && (
+      {dialog?.kind === "transfer" && (
         <DestinationDialog
-          kind={dialog.kind}
           entries={dialog.entries}
           from={path}
+          canMove={!readOnly}
           onClose={() => setDialog(null)}
-          onPick={(dest) => {
-            const { kind, entries: targets } = dialog;
+          onPick={(kind, dest) => {
+            const targets = dialog.entries;
             setDialog(null);
             const method = kind === "move" ? "MOVE" : "COPY";
             void runAll(

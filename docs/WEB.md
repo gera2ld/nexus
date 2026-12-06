@@ -35,11 +35,13 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
 
 ## 3. Dashboards
 
-- **User:** an overview with the addresses to type into apps; App Passwords
-  (create, edit, revoke; the secret is shown once); calendars and address
-  books (create, rename, recolour, delete with confirmation). Calendars and
-  contacts sit in the account menu, shown only while the admin has them on
-  for the user.
+- **User:** Files is the home page. The header has no tabs: it shows where
+  you are (the folder path on Files, else the page's name), and every other
+  page sits in the account menu: the addresses to type
+  into apps (Connect apps); App Passwords (create, edit, revoke; the secret
+  is shown once); share links; calendars and address books (create, rename,
+  recolour, delete with confirmation), shown only while the admin has them
+  on for the user.
 - **Admin:** storage accounts and mounts. Account forms come from rclone's
   own option list, with sensitive options as write-only fields; "Browse"
   lists the account to test the connection and doubles as the mount's path
