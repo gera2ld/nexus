@@ -43,7 +43,8 @@ export function Files() {
         <Tree current={p} />
         <ResizeHandle width={treeWidth} onChange={setTreeWidth} />
       </aside>
-      <section className="flex min-h-0 min-w-0 flex-col overflow-y-auto">
+      {/* Each view fills the height and scrolls its own content; the section scrolls only when the window is too short for that. */}
+      <section className="relative flex min-h-0 min-w-0 flex-col overflow-y-auto">
         {folder ? <FolderView key={p} path={p} /> : <FileView key={p} path={p} />}
       </section>
     </div>
@@ -200,7 +201,7 @@ function Tree({ current }: { current: string }) {
         Files
       </Link>
       {/* Names are never cut short; long ones scroll sideways. */}
-      <div className="mt-1 min-h-0 flex-1 overflow-auto">
+      <div className="relative mt-1 min-h-0 flex-1 overflow-auto">
         <ul className="w-max min-w-full">
           {top.data?.map((m) => (
             <TreeNode key={m.path} entry={m} current={current} depth={0} filtered={filtered} />
@@ -392,9 +393,9 @@ export function FolderView({ path }: { path: string }) {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false);
       }}
       onDrop={onDrop}
-      className={cn("flex-1 rounded-lg", dragging && "outline-2 -outline-offset-2 outline-primary outline-dashed")}
+      className={cn("flex min-h-0 flex-1 flex-col rounded-lg", dragging && "outline-2 -outline-offset-2 outline-primary outline-dashed")}
     >
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 bg-background pb-4">
+      <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
           <Crumbs path={path} />
           <EntryMenu entry={{ path, name: path.split("/").at(-2)!, dir: true }} size="icon-xs" />
@@ -436,7 +437,7 @@ export function FolderView({ path }: { path: string }) {
       {uploads.length > 0 && <Uploads items={uploads} onClear={() => setUploads((u) => u.filter((x) => !x.done && !x.error))} />}
 
       {chosen.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border bg-muted/50 px-3 py-2 text-sm">
+        <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-md border bg-muted/50 px-3 py-2 text-sm">
           <span className="mr-auto">{chosen.length} selected</span>
           {!readOnly && (
             <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "move", entries: chosen })}>
@@ -472,9 +473,10 @@ export function FolderView({ path }: { path: string }) {
               : "This folder is empty. Drop files here or use Upload."}
         </div>
       ) : (
-        <div className="rounded-md border">
+        // The rows scroll in the table's own box, under its column names.
+        <div className="flex min-h-0 flex-col overflow-hidden rounded-md border [&>[data-slot=table-container]]:min-h-0 [&>[data-slot=table-container]]:flex-1">
           <Table>
-            <TableHeader>
+            <TableHeader className="sticky top-0 z-10 bg-background shadow-[0_1px_0_var(--color-border)] [&_tr]:border-b-0">
               <TableRow>
                 {!top && (
                   <TableHead className="w-10">
@@ -614,7 +616,7 @@ export function FolderView({ path }: { path: string }) {
 function Uploads({ items, onClear }: { items: Upload[]; onClear: () => void }) {
   const finished = items.every((x) => x.done || x.error);
   return (
-    <div className="mb-3 rounded-md border px-3 py-2 text-sm">
+    <div className="mb-3 max-h-40 shrink-0 overflow-y-auto rounded-md border px-3 py-2 text-sm">
       <div className="mb-1 flex items-center justify-between">
         <span className="font-medium">Uploads</span>
         {finished && (

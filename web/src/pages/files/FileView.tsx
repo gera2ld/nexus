@@ -79,7 +79,7 @@ export function FileView({ path }: { path: string }) {
 function FileHeader({ entry: e, children }: { entry: Entry; children?: React.ReactNode }) {
   const [sharing, setSharing] = useState(false);
   return (
-    <div className="sticky top-0 z-10 grid shrink-0 gap-3 bg-background pb-4">
+    <div className="mb-4 grid shrink-0 gap-3">
       <div className="flex min-w-0 items-center gap-1">
         <Crumbs path={e.path} />
         <EntryMenu entry={e} size="icon-xs" />
