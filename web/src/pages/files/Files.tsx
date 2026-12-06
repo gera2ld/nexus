@@ -1,11 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, File, Folder, FolderInput, FolderPlus, Link2, Search, Trash2, Upload, X } from "lucide-react";
+import { ChevronRight, FolderInput, FolderPlus, Link2, Search, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { mkcol, remove, setUser, transfer, upload, type Entry } from "@/api/dav";
 import { Confirm } from "@/components/Confirm";
-import { MountIcon } from "@/lib/storage";
 import { HeaderCrumbs, Loading, NotFound } from "@/components/Layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +16,7 @@ import { useAuth } from "@/lib/auth";
 import { formatSize, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DestinationDialog, EntryMenu, NameDialog } from "./actions";
-import { Crumbs, useFilesLink, useListing, useReadOnly } from "./common";
+import { Crumbs, EntryIcon, useFilesLink, useListing, useReadOnly } from "./common";
 import { FileView } from "./FileView";
 import { ShareDialog, useSharedPaths, type Shareable } from "./ShareDialog";
 
@@ -230,8 +229,6 @@ function TreeNode({ entry, current, depth, filtered }: { entry: Entry; current: 
   const q = useListing(entry.path, entry.dir && expanded);
   const children = q.data ?? [];
   const link = useFilesLink();
-  const me = useMe();
-  const type = depth === 0 ? me.data?.mounts.find((m) => m.name === entry.name)?.type : undefined;
   const shared = useSharedPaths();
   // Filtered-out rows are hidden, not unmounted, so they keep their open state.
   return (
@@ -259,13 +256,7 @@ function TreeNode({ entry, current, depth, filtered }: { entry: Entry; current: 
           aria-current={current === entry.path ? "page" : undefined}
           className="flex flex-1 items-center gap-1.5 py-1 pr-2"
         >
-          {depth === 0 ? (
-            <MountIcon type={type} className="size-4 shrink-0 text-muted-foreground" />
-          ) : entry.dir ? (
-            <Folder className="size-4 shrink-0 text-muted-foreground" />
-          ) : (
-            <File className="size-4 shrink-0 text-muted-foreground" />
-          )}
+          <EntryIcon entry={entry} className="size-4 shrink-0 text-muted-foreground" />
           <span className="whitespace-nowrap">{entry.name}</span>
           {shared.has(entry.path) && <SharedIcon />}
         </Link>
@@ -503,13 +494,7 @@ export function FolderView({ path }: { path: string }) {
                   <TableCell className="max-w-0">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <Link to={link(e.path)} className="flex min-w-0 items-center gap-2 hover:underline">
-                        {top ? (
-                          <MountIcon type={mountInfo(e.name)?.type} className="size-4 shrink-0 text-muted-foreground" />
-                        ) : e.dir ? (
-                          <Folder className="size-4 shrink-0 text-muted-foreground" />
-                        ) : (
-                          <File className="size-4 shrink-0 text-muted-foreground" />
-                        )}
+                        <EntryIcon entry={e} className="size-4 shrink-0 text-muted-foreground" />
                         <span className="truncate">{e.name}</span>
                         {top && mountInfo(e.name)?.readOnly && <Badge variant="secondary">read-only</Badge>}
                       </Link>

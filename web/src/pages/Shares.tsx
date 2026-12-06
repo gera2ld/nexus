@@ -4,9 +4,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
-  File,
   FileDown,
-  Folder,
   Link2,
   List,
   Lock,
@@ -33,6 +31,7 @@ import { copy } from "@/hooks/use-copy";
 import { useAction, useShares } from "@/hooks/queries";
 import { useAuth } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
+import { EntryIcon } from "@/pages/files/common";
 import { sharedPath as where, ShareDialog, ShareForm, type Shareable } from "@/pages/files/ShareDialog";
 
 const PAGE = 20;
@@ -112,7 +111,7 @@ export function Shares() {
                           title={e.path}
                           className="flex min-w-0 items-center gap-2 font-medium hover:underline"
                         >
-                          {e.dir ? <Folder className="size-4 shrink-0" /> : <File className="size-4 shrink-0" />}
+                          <EntryIcon entry={e} className="size-4 shrink-0" />
                           <ShortPath path={e.path} />
                         </Link>
                       </TableCell>

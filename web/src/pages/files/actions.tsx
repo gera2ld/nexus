@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Folder, FolderInput, Link2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ExternalLink, FolderInput, Link2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -17,8 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMe } from "@/hooks/queries";
-import { MountIcon } from "@/lib/storage";
-import { Crumbs, useFilesLink, useListing, useReadOnly } from "./common";
+import { Crumbs, EntryIcon, useFilesLink, useListing, useReadOnly } from "./common";
 import { ShareDialog } from "./ShareDialog";
 
 /** What the actions need to know about a file or folder. */
@@ -298,7 +297,7 @@ export function DestinationDialog(props: {
           <DialogDescription>Choose a folder.</DialogDescription>
         </DialogHeader>
         {/* Every folder above is a step back up. */}
-        <Crumbs path={at} onPick={setAt} />
+        <Crumbs path={at} onPick={setAt} tail={0} />
         <div className="h-72 overflow-y-auto rounded-md border">
           {q.isPending ? (
             <p className="p-4 text-sm text-muted-foreground">Listing…</p>
@@ -315,14 +314,7 @@ export function DestinationDialog(props: {
                       className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left hover:bg-accent"
                       onClick={() => setAt(e.path)}
                     >
-                      {at === "/" ? (
-                        <MountIcon
-                          type={me.data?.mounts.find((m) => m.name === e.name)?.type}
-                          className="size-4 shrink-0 text-muted-foreground"
-                        />
-                      ) : (
-                        <Folder className="size-4 shrink-0 text-muted-foreground" />
-                      )}
+                      <EntryIcon entry={e} className="size-4 shrink-0 text-muted-foreground" />
                       <span className="truncate">{e.name}</span>
                     </button>
                   </li>
