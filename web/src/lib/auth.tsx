@@ -24,6 +24,8 @@ type Auth = {
   account: Account | null;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => void;
+  /** Replaces the account after a change to it, such as its name. */
+  setAccount: (a: Account) => void;
 };
 
 const AuthContext = createContext<Auth | null>(null);
@@ -60,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSignedIn(true);
   }, []);
 
-  return <AuthContext.Provider value={{ signedIn, account, signIn, signOut }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ signedIn, account, signIn, signOut, setAccount }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

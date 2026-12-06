@@ -2,7 +2,7 @@ import { ChevronRight, LogOut, Settings, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { avatarURL, type Account } from "@/api/client";
+import { type Account } from "@/api/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useAvatarURL } from "@/hooks/queries";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
@@ -100,6 +101,17 @@ export function Layout({
   );
 }
 
+/** The account's Libravatar picture, or its initials while there's none. */
+export function AccountAvatar({ account, className }: { account: Account; className?: string }) {
+  const src = useAvatarURL(account.email);
+  return (
+    <Avatar className={className}>
+      <AvatarImage src={src} alt="" referrerPolicy="no-referrer" />
+      <AvatarFallback className="text-xs font-medium">{initials(account)}</AvatarFallback>
+    </Avatar>
+  );
+}
+
 /** Up to two initials from the name, else the email's first letter. */
 function initials(a: Account) {
   const words = (a.name ?? "").trim().split(/\s+/).filter(Boolean);
@@ -123,10 +135,7 @@ function AccountMenu({
         className="rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         aria-label={`Account: ${account.email}`}
       >
-        <Avatar className="size-8">
-          <AvatarImage src={avatarURL(account)} alt="" />
-          <AvatarFallback className="text-xs font-medium">{initials(account)}</AvatarFallback>
-        </Avatar>
+        <AccountAvatar account={account} className="size-8" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuLabel className="font-normal">

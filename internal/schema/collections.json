@@ -101,27 +101,6 @@
         "type": "text"
       },
       {
-        "help": "",
-        "hidden": false,
-        "id": "file376926767",
-        "maxSelect": 1,
-        "maxSize": 0,
-        "mimeTypes": [
-          "image/jpeg",
-          "image/png",
-          "image/svg+xml",
-          "image/gif",
-          "image/webp"
-        ],
-        "name": "avatar",
-        "presentable": false,
-        "protected": false,
-        "required": false,
-        "system": false,
-        "thumbs": [],
-        "type": "file"
-      },
-      {
         "help": "Turns on calendars for this user: CalDAV sync and the Calendars page. Off for new users.",
         "hidden": false,
         "id": "bool3741958206",
@@ -184,7 +163,7 @@
         "id": "",
         "name": "name",
         "username": "",
-        "avatarURL": "avatar"
+        "avatarURL": ""
       },
       "enabled": false
     },

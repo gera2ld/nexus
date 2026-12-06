@@ -25,9 +25,10 @@ var dist embed.FS
 // Monaco set inline styles, so styles may be inline; Monaco runs a worker.
 // Previews load raw files from /dav/files (and blob: URLs) into img, video,
 // audio and iframe elements; frames may also come from the table viewer.
+// Account pictures come from Libravatar (docs/WEB.md).
 func cspFor(frameOrigin string) string {
 	return "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-		"img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' blob:" + frameOrigin +
+		"img-src 'self' data: blob: https://seccdn.libravatar.org; media-src 'self' blob:; frame-src 'self' blob:" + frameOrigin +
 		"; worker-src 'self' blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; " +
 		"base-uri 'none'; form-action 'self'"
 }

@@ -42,6 +42,12 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
   is shown once); share links; calendars and address books (create, rename,
   recolour, delete with confirmation), shown only while the admin has them
   on for the user.
+- **Pictures:** Nexus stores none. The account menu shows the user's
+  Libravatar picture (Libravatar also serves Gravatar's), found by a
+  SHA-256 of the email that the browser computes, else their initials. The
+  name is the only profile field users edit. Browsers hash only on secure
+  pages, so plain-HTTP setups show initials; the CSP allows Libravatar's
+  image host, and images go without a referrer.
 - **Admin:** storage accounts and mounts. Account forms come from rclone's
   own option list, with sensitive options as write-only fields; "Browse"
   lists the account to test the connection and doubles as the mount's path

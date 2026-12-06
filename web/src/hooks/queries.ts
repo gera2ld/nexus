@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { api, unwrap } from "@/api/client";
+import { api, avatarURL, unwrap } from "@/api/client";
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => unwrap(api.GET("/me")) });
 
@@ -36,3 +36,7 @@ export const useShares = (target?: { mount: string; path: string }) =>
     queryKey: ["shares", target?.mount ?? "", target?.path ?? ""],
     queryFn: () => unwrap(api.GET("/shares", { params: { query: target ?? {} } })),
   });
+
+/** The account's Libravatar address, once its email is hashed. */
+export const useAvatarURL = (email: string) =>
+  useQuery({ queryKey: ["avatar", email], queryFn: () => avatarURL(email).then((u) => u ?? null), staleTime: Infinity }).data ?? undefined;

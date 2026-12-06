@@ -81,14 +81,36 @@ export async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; respo
 
 // ---- PocketBase auth (not part of the Nexus API) ----
 
-/** The signed-in PocketBase account; superusers have no name or avatar. */
-export type Account = { id: string; collectionId: string; email: string; name?: string; avatar?: string };
+/** The signed-in PocketBase account; superusers have no name. */
+export type Account = { id: string; collectionId: string; email: string; name?: string };
 
 type AuthResponse = { token: string; record: Account };
 
-/** The account's avatar image, if it has one. Avatars aren't protected files, so no token is needed. */
-export function avatarURL(a: Account): string | undefined {
-  return a.avatar ? `/api/files/${a.collectionId}/${a.id}/${encodeURIComponent(a.avatar)}` : undefined;
+/** Where pictures come from: Libravatar, which also looks up Gravatar (docs/WEB.md). */
+export const LIBRAVATAR = "https://seccdn.libravatar.org";
+
+/**
+ * The account's picture on Libravatar, found by a SHA-256 of the email; it
+ * answers 404 when there's none, and the initials show. Browsers hash only
+ * on secure pages (HTTPS or localhost), so elsewhere it's undefined.
+ */
+export async function avatarURL(email: string): Promise<string | undefined> {
+  if (!crypto.subtle) return undefined;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email.trim().toLowerCase()));
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${LIBRAVATAR}/avatar/${hex}?s=128&d=404`;
+}
+
+/** Changes the signed-in user's display name; returns the account. */
+export async function saveName(id: string, name: string): Promise<Account> {
+  const r = await fetch(`/api/collections/users/records/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token.get()}` },
+    body: JSON.stringify({ name }),
+  });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(body.message || `Couldn't save (${r.status}).`, r.status);
+  return body as Account;
 }
 
 async function pb(path: string, init: RequestInit): Promise<AuthResponse> {
