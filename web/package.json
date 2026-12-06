@@ -17,6 +17,7 @@
     "clsx": "2.1.1",
     "cn": "0.5.2",
     "lucide-react": "1.77.0",
+    "marked": "18.4.0",
     "monaco-editor": "0.57.0",
     "openapi-fetch": "0.17.0",
     "radix-ui": "1.8.1",

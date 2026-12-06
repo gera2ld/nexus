@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, File, Save } from "lucide-react";
+import { Code, Eye, ExternalLink, File, Save } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { useBlocker } from "react-router";
+import { useBlocker, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { DavError, parentOf, rawPath, readText, stat, writeText, type Entry } from "@/api/dav";
+import { DavError, parentOf, rawPath, rawURL, readText, stat, writeText, type Entry } from "@/api/dav";
 import { Confirm } from "@/components/Confirm";
 import { Loading } from "@/components/Layout";
 import {
@@ -19,8 +19,10 @@ import { Button } from "@/components/ui/button";
 import { formatSize, formatTime } from "@/lib/format";
 import { FolderView } from "./Files";
 import { Crumbs, useReadOnly } from "./common";
+import type { PreviewKind } from "./Preview";
 
 const Editor = lazy(() => import("./Editor"));
+const Preview = lazy(() => import("./Preview"));
 
 /** Files over this open read-only (docs/WEB.md). */
 const EDIT_LIMIT = 5 << 20;
@@ -29,7 +31,7 @@ const OPEN_LIMIT = 50 << 20;
 /** How much of an unknown file is read to tell text from binary. */
 const SNIFF_BYTES = 8192;
 
-type Kind = "image" | "video" | "audio" | "pdf" | "text" | "unknown";
+type Kind = "image" | "video" | "audio" | "pdf" | PreviewKind | "text" | "unknown";
 
 /** What a file is from its type; "unknown" files are sniffed for text. */
 function kindOf(e: Entry): Kind {
@@ -38,6 +40,8 @@ function kindOf(e: Entry): Kind {
   if (t.startsWith("video/")) return "video";
   if (t.startsWith("audio/")) return "audio";
   if (t === "application/pdf") return "pdf";
+  if (t === "text/markdown" || /\.(md|markdown)$/i.test(e.name)) return "markdown";
+  if (t === "text/html" || /\.html?$/i.test(e.name)) return "html";
   if (t.startsWith("text/") || /[/+](json|xml|yaml|toml|javascript|ecmascript|x-sh|x-shellscript|sql|graphql|x-ndjson)$/.test(t))
     return "text";
   return "unknown";
@@ -68,6 +72,7 @@ export function FileView({ path }: { path: string }) {
   // The raw file is read with the session cookie; the ETag in the address
   // makes the browser fetch it again after a change.
   const src = `${rawPath(path)}?v=${encodeURIComponent(e.etag)}`;
+  if (kind === "markdown" || kind === "html") return <TextFile entry={e} sniff={false} preview={kind} />;
   if (kind === "text" || kind === "unknown") return <TextFile entry={e} sniff={kind === "unknown"} />;
   return (
     <>
@@ -137,7 +142,7 @@ async function load(e: Entry, sniff: boolean): Promise<Loaded> {
   }
 }
 
-function TextFile({ entry: e, sniff }: { entry: Entry; sniff: boolean }) {
+function TextFile({ entry: e, sniff, preview }: { entry: Entry; sniff: boolean; preview?: PreviewKind }) {
   const mountReadOnly = useReadOnly(e.path);
   const tooBig = e.size > EDIT_LIMIT;
   const readOnly = mountReadOnly || tooBig;
@@ -176,6 +181,7 @@ function TextFile({ entry: e, sniff }: { entry: Entry; sniff: boolean }) {
     <TextEditor
       key={q.dataUpdatedAt}
       entry={e}
+      preview={preview}
       loaded={q.data}
       readOnly={readOnly}
       tooBig={tooBig && !mountReadOnly}
@@ -190,6 +196,7 @@ function TextFile({ entry: e, sniff }: { entry: Entry; sniff: boolean }) {
 
 function TextEditor(props: {
   entry: Entry;
+  preview?: PreviewKind;
   loaded: { text: string; etag: string };
   readOnly: boolean;
   tooBig: boolean;
@@ -203,6 +210,25 @@ function TextEditor(props: {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
+  // Markdown and HTML open rendered; ?source opens the editor. The preview
+  // shows the text as it was when it was switched to, saved or not.
+  const [params, setParams] = useSearchParams();
+  const previewing = !!props.preview && !params.has("source");
+  const [shown, setShown] = useState(props.loaded.text);
+  // Once opened, the editor stays mounted (hidden) to keep its undo history.
+  const [editorOpened, setEditorOpened] = useState(!previewing);
+  const toggle = () => {
+    if (previewing) setEditorOpened(true);
+    else setShown(draft.current);
+    setParams(
+      (p) => {
+        if (previewing) p.set("source", "");
+        else p.delete("source");
+        return p;
+      },
+      { replace: true },
+    );
+  };
 
   // Unsaved changes: ask before leaving the page or the app's route.
   useEffect(() => {
@@ -234,6 +260,19 @@ function TextEditor(props: {
   return (
     <>
       <FileHeader entry={e}>
+        {props.preview && (
+          <Button variant="outline" size="sm" onClick={toggle}>
+            {previewing ? (
+              <>
+                <Code /> Source
+              </>
+            ) : (
+              <>
+                <Eye /> Preview
+              </>
+            )}
+          </Button>
+        )}
         {!readOnly && (
           <Button size="sm" disabled={!dirty || saving} onClick={() => void save()}>
             <Save /> {saving ? "Saving…" : dirty ? "Save" : "Saved"}
@@ -244,18 +283,27 @@ function TextEditor(props: {
         <p className="mb-3 text-sm text-muted-foreground">This file is over {formatSize(EDIT_LIMIT)}, so it opens read-only.</p>
       )}
       <div className="min-h-80 flex-1 overflow-hidden rounded-lg border">
-        <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading the editor…</p>}>
-          <Editor
-            name={e.name}
-            value={saved}
-            readOnly={readOnly}
-            onChange={(v) => {
-              draft.current = v;
-              setDirty(v !== saved);
-            }}
-            onSave={() => void save()}
-          />
-        </Suspense>
+        {previewing && (
+          <Suspense fallback={<Loading />}>
+            <Preview kind={props.preview!} text={shown} base={rawURL(e.path)} title={e.name} />
+          </Suspense>
+        )}
+        {editorOpened && (
+          <div className={previewing ? "hidden" : "h-full"}>
+            <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading the editor…</p>}>
+              <Editor
+                name={e.name}
+                value={saved}
+                readOnly={readOnly}
+                onChange={(v) => {
+                  draft.current = v;
+                  setDirty(v !== saved);
+                }}
+                onSave={() => void save()}
+              />
+            </Suspense>
+          </div>
+        )}
       </div>
 
       <AlertDialog open={conflict} onOpenChange={setConflict}>

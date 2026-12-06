@@ -16,8 +16,8 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
 | API | Huma generates `api/openapi.json` from the Go handlers; the app's types are generated from it, so a breaking server change fails the app's build |
 | Files page | `/files/{uid}/…` mirrors the raw `/dav/files/{uid}/…`; the two never redirect to each other |
 | Published folders | Share links at `/s/{token}/…` on the main domain, sandboxed without `allow-same-origin` (§5). No subdomains |
-| Editor | Monaco for every text file, loaded only when a file is opened |
-| Deferred | Thumbnails, search, large-file and folder uploads |
+| Editor | Monaco for every text file, loaded only when a file is opened; markdown and HTML open rendered, with a toggle to the source |
+| Deferred | Thumbnails, search, large-file and folder uploads, CSV/TSV tables (likely an embedded viewer from another project) |
 
 ## 2. Signing in
 
@@ -62,6 +62,12 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
   412 offers reload or overwrite.
 - **Previews** (images, PDF, audio, video) use the browser's own viewers on
   the raw link.
+- **Markdown and HTML** render at best effort in a sandboxed frame, and
+  nothing is sanitized: scripts run, since they're often why a page was
+  written, but with an opaque origin, so they can't read the app's storage
+  and the `SameSite=Lax` raw-file cookie isn't sent. The cost: relative
+  files that need a sign-in don't load in the preview. The preview shows
+  unsaved edits.
 
 ## 5. Share links (designed, not built)
 

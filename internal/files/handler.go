@@ -264,7 +264,8 @@ func (o *overwriteWriter) Unwrap() http.ResponseWriter { return o.ResponseWriter
 
 // rawHeaders sets the headers of a raw file (docs/ARCHITECTURE.md). The file
 // displays but can't run scripts with the viewer's session: a page's
-// scripts run only through a share link.
+// scripts run only with an opaque origin, in the Files page's preview or
+// through a share link (docs/WEB.md).
 func rawHeaders(w http.ResponseWriter) http.ResponseWriter {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	return &charsetWriter{ResponseWriter: w}
