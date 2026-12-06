@@ -64,6 +64,17 @@ function Frame({ doc, kind, title }: { doc: string; kind: "markdown" | "html"; t
 }
 
 /**
+ * The viewer's address with its search bar (filters), sorting by header and
+ * column numbers (for #n:keyword filters) turned on; flags already in the
+ * configured address are kept.
+ */
+function withSearch(addr: string) {
+  const u = new URL(addr);
+  for (const flag of ["search", "sorting", "colnum"]) if (!u.searchParams.has(flag)) u.searchParams.set(flag, "1");
+  return u.href;
+}
+
+/**
  * A CSV or TSV file in the table viewer, another site's page (docs/WEB.md).
  * Nexus reads the file and posts it to the frame, so the viewer never needs
  * access to Nexus; the name tells it the format. It keeps its own origin,
@@ -74,6 +85,7 @@ export function TableView({ data, name }: { data: Blob | string; name: string })
   const ready = useRef(false);
   const [error, setError] = useState("");
   const origin = new URL(tableViewer).origin;
+  const src = withSearch(tableViewer);
 
   useEffect(() => {
     const send = () => {
@@ -103,9 +115,9 @@ export function TableView({ data, name }: { data: Blob | string; name: string })
         </p>
       )}
       {/* The viewer is another origin, so allow-same-origin keeps it on its own origin, never Nexus's;
-          the sandbox still stops it navigating the app or opening popups. */}
+          allow-forms lets its search box submit. The sandbox still stops it navigating the app or opening popups. */}
       {/* oxlint-disable-next-line react/iframe-missing-sandbox */}
-      <iframe ref={frame} src={tableViewer} sandbox="allow-scripts allow-same-origin" title={name} className="min-h-0 w-full flex-1" />
+      <iframe ref={frame} src={src} sandbox="allow-scripts allow-same-origin allow-forms" title={name} className="min-h-0 w-full flex-1" />
     </div>
   );
 }
