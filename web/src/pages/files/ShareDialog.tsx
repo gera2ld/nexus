@@ -40,6 +40,9 @@ export function useSharedPaths() {
   );
 }
 
+/** Whether a link has passed its expiry. It's kept, so a later expiry opens it again. */
+export const isExpired = (s: Share) => !!s.expires && new Date(s.expires) <= new Date();
+
 /** A share link's addresses and what limits it. */
 export function ShareLinks({ share: s }: { share: Share }) {
   return (
@@ -56,7 +59,13 @@ export function ShareLinks({ share: s }: { share: Share }) {
       )}
       <div className="flex flex-wrap gap-1">
         {s.hasPassword && <Badge variant="secondary">Password</Badge>}
-        {s.expires ? <Badge variant="secondary">Until {formatDate(s.expires)}</Badge> : <Badge variant="outline">No expiry</Badge>}
+        {!s.expires ? (
+          <Badge variant="outline">No expiry</Badge>
+        ) : isExpired(s) ? (
+          <Badge variant="destructive">Expired {formatDate(s.expires)}</Badge>
+        ) : (
+          <Badge variant="secondary">Until {formatDate(s.expires)}</Badge>
+        )}
         {s.dir && s.listing && <Badge variant="secondary">Lists files</Badge>}
       </div>
     </div>
@@ -180,12 +189,14 @@ export function ShareForm(props: { entry?: Shareable; share: Share | null; onDon
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (usePassword && !password && !s?.hasPassword) return setError("Type a password, or turn it off.");
+    // An expiry left as it was is kept, even one that has passed.
+    const kept = !!s && expires === localInput(s.expires);
     const exp = expires ? new Date(expires).toISOString() : "";
-    if (exp && new Date(exp) <= new Date()) return setError("Pick a time in the future.");
+    if (!kept && exp && new Date(exp) <= new Date()) return setError("Pick a time in the future.");
     // An empty password field keeps the current one.
     const pw = !usePassword ? "" : password || undefined;
     try {
-      if (s) await update.mutateAsync({ id: s.id, expires: exp, password: pw, listing: dir ? listing : undefined });
+      if (s) await update.mutateAsync({ id: s.id, expires: kept ? undefined : exp, password: pw, listing: dir ? listing : undefined });
       else
         await create.mutateAsync({
           ...shareTarget(props.entry!.path),
@@ -221,6 +232,9 @@ export function ShareForm(props: { entry?: Shareable; share: Share | null; onDon
       <div className="grid gap-2">
         <Label htmlFor="expires">Stops working at (optional)</Label>
         <Input id="expires" type="datetime-local" value={expires} onChange={(e) => setExpires(e.target.value)} />
+        {s && isExpired(s) && (
+          <p className="text-xs text-muted-foreground">This link has expired. A later time, or none, makes it work again.</p>
+        )}
       </div>
       {dir && (
         <div className="flex items-center gap-2">

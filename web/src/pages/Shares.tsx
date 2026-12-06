@@ -32,7 +32,7 @@ import { useAction, useShares } from "@/hooks/queries";
 import { useAuth } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { EntryIcon } from "@/pages/files/common";
-import { sharedPath as where, ShareDialog, ShareForm, type Shareable } from "@/pages/files/ShareDialog";
+import { isExpired, sharedPath as where, ShareDialog, ShareForm, type Shareable } from "@/pages/files/ShareDialog";
 
 const PAGE = 20;
 
@@ -103,20 +103,30 @@ export function Shares() {
                 {shown.map((e) => {
                   const [s] = e.links;
                   const many = e.links.length > 1;
+                  const expired = e.links.filter(isExpired).length;
+                  // Nothing opens it anymore: the row fades, the links are kept.
+                  const dead = expired === e.links.length;
                   return (
-                    <TableRow key={e.path}>
+                    <TableRow key={e.path} className={dead ? "text-muted-foreground" : undefined}>
                       <TableCell>
                         <Link
                           to={`/files/${account?.id}${e.path}`}
                           title={e.path}
-                          className="flex min-w-0 items-center gap-2 font-medium hover:underline"
+                          className={`flex min-w-0 items-center gap-2 hover:underline ${dead ? "" : "font-medium"}`}
                         >
                           <EntryIcon entry={e} className="size-4 shrink-0" />
                           <ShortPath path={e.path} />
                         </Link>
                       </TableCell>
                       <TableCell>
-                        {many ? <span className="text-muted-foreground">{e.links.length} links</span> : <Limits share={s} />}
+                        {many ? (
+                          <span className="grid text-muted-foreground">
+                            <span>{e.links.length} links</span>
+                            {expired > 0 && <span className="text-destructive">{dead ? "All" : expired} expired</span>}
+                          </span>
+                        ) : (
+                          <Limits share={s} />
+                        )}
                       </TableCell>
                       <TableCell className="hidden text-muted-foreground md:table-cell">
                         {e.lastAccess ? formatDate(e.lastAccess) : "Never"}
@@ -207,6 +217,12 @@ function ShortPath({ path }: { path: string }) {
 
 /** What limits a link, as icons with their meaning in a title. */
 function Limits({ share: s }: { share: Share }) {
+  if (isExpired(s))
+    return (
+      <span className="text-destructive" title={`Stopped working ${formatDate(s.expires)}`}>
+        Expired
+      </span>
+    );
   const items = [
     s.hasPassword && { icon: Lock, label: "Asks for a password" },
     s.expires && { icon: Clock, label: `Stops working ${formatDate(s.expires)}` },
