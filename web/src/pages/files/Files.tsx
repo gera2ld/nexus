@@ -59,7 +59,7 @@ export function Files() {
   const folder = p.endsWith("/");
   return (
     <div className="grid min-h-0 flex-1 gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
-      <aside className="hidden min-h-0 overflow-y-auto md:block">
+      <aside className="hidden min-h-0 md:flex md:flex-col">
         <Tree current={p} />
       </aside>
       <section className="flex min-h-0 min-w-0 flex-col overflow-y-auto">
@@ -141,8 +141,9 @@ function Tree({ current }: { current: string }) {
   const [filter, setFilter] = useState("");
   const filtered = useFiltered(filter);
   return (
-    <nav aria-label="Mounts, folders and files" className="text-sm">
-      <div className="relative mb-2">
+    <nav aria-label="Mounts, folders and files" className="flex min-h-0 flex-1 flex-col text-sm">
+      {/* The filter and the Files link stay put; only the tree scrolls. */}
+      <div className="relative mb-2 shrink-0">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
           type="search"
@@ -154,15 +155,20 @@ function Tree({ current }: { current: string }) {
           className="h-8 pl-8"
         />
       </div>
-      <Link to={link("/")} className={cn("block rounded-md px-2 py-1 font-medium hover:bg-accent", current === "/" && "bg-accent")}>
+      <Link
+        to={link("/")}
+        className={cn("block shrink-0 rounded-md px-2 py-1 font-medium hover:bg-accent", current === "/" && "bg-accent")}
+      >
         Files
       </Link>
-      <ul className="mt-1">
-        {top.data?.map((m) => (
-          <TreeNode key={m.path} entry={m} current={current} depth={0} filtered={filtered} />
-        ))}
-      </ul>
-      {filtered && !filtered.any && <p className="px-2 py-1 text-muted-foreground">No matches in loaded folders.</p>}
+      <div className="mt-1 min-h-0 flex-1 overflow-y-auto">
+        <ul>
+          {top.data?.map((m) => (
+            <TreeNode key={m.path} entry={m} current={current} depth={0} filtered={filtered} />
+          ))}
+        </ul>
+        {filtered && !filtered.any && <p className="px-2 py-1 text-muted-foreground">No matches in loaded folders.</p>}
+      </div>
     </nav>
   );
 }
