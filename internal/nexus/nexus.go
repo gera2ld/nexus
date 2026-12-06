@@ -26,7 +26,7 @@ import (
 const ChangeRetention = 90 * 24 * time.Hour
 
 // Failed DAV sign-ins allowed per client address before it is blocked for
-// the rest of the window (docs/ARCHITECTURE.md §6).
+// the rest of the window (docs/ARCHITECTURE.md).
 const (
 	MaxFailedSignIns   = 10
 	FailedSignInWindow = 5 * time.Minute
@@ -107,7 +107,7 @@ func mount(r *router.Router[*core.RequestEvent], app core.App, dav http.Handler,
 }
 
 // davUnbind lists PocketBase global middlewares that break DAV clients
-// (see docs/ARCHITECTURE.md §3).
+// (see docs/ARCHITECTURE.md).
 var davUnbind = []string{
 	apis.DefaultRejectUnknownTokenMiddlewareId, // 401s every Basic-auth request
 	apis.DefaultCorsMiddlewareId,               // answers every OPTIONS itself

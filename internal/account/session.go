@@ -17,7 +17,7 @@ type sessionOutput struct {
 	SetCookie http.Cookie `header:"Set-Cookie"`
 }
 
-// registerSession adds the raw-link cookie (docs/WEB.md §3): the same
+// registerSession adds the raw-link cookie (docs/WEB.md): the same
 // token the app sends as a Bearer header, as an HttpOnly cookie that
 // /files accepts for GET and HEAD only.
 func (h *handlers) registerSession(api huma.API) {

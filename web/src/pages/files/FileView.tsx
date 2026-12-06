@@ -22,7 +22,7 @@ import { Crumbs, useReadOnly } from "./common";
 
 const Editor = lazy(() => import("./Editor"));
 
-/** Files over this open read-only (docs/WEB.md §6.2). */
+/** Files over this open read-only (docs/WEB.md). */
 const EDIT_LIMIT = 5 << 20;
 /** Files over this aren't loaded into the page at all; they'd stall the tab. */
 const OPEN_LIMIT = 50 << 20;
@@ -81,7 +81,7 @@ export function FileView({ path }: { path: string }) {
           <video src={src} controls className="absolute inset-4 m-auto max-h-[calc(100%-2rem)] max-w-[calc(100%-2rem)]" />
         )}
         {kind === "audio" && <audio src={src} controls className="w-full max-w-xl" />}
-        {/* Not sandboxed: Chrome's PDF viewer won't run in a sandbox (docs/WEB.md). */}
+        {/* Not sandboxed: Chrome's PDF viewer won't run in a sandbox (docs/ARCHITECTURE.md). */}
         {/* oxlint-disable-next-line react/iframe-missing-sandbox */}
         {kind === "pdf" && <iframe src={src} title={e.name} className="absolute inset-0 size-full rounded-lg bg-white" />}
       </div>

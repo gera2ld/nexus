@@ -1,8 +1,5 @@
 # Nexus — Product Design
 
-Status: draft · Last updated 2026-11-23 · Supersedes the Notion page
-"Nexus — Personal DAV Server".
-
 How it's built: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 1. What Nexus is
@@ -90,11 +87,10 @@ disagree, the client wins, as long as the spec still allows what we do.
 Nexus offers a minimal web interface for:
 
 - **Users:** create, disable and delete them, and reset their passwords.
-  Calendars and contacts can each be turned off per user
-  (`calendars_disabled`, `contacts_disabled` on the user record, in the
-  PocketBase admin UI). Off means no sync for any App Password, nothing in
-  discovery, and no page in the web app; the data stays and returns when
-  the service is turned back on. Users can't change these fields.
+  Calendars and contacts are off for a user until the admin turns them on
+  (two checkboxes on the user in the PocketBase admin UI). Off means no
+  sync and nothing in the web app; data is kept for when it's turned back
+  on.
 - **Calendars and address books:** create, rename and delete them for any
   user. Clients can create them too, but only the admin deletes them.
 - **Storage:** configure storage accounts (S3 credentials, local paths) and
@@ -108,7 +104,7 @@ Nexus offers a minimal web interface for:
 
 There is no web calendar or contacts app in the initial release.
 
-### 3.5 Web app (dashboards and file browser built; share links designed)
+### 3.5 Web app
 
 Full design: [WEB.md](WEB.md).
 
@@ -123,7 +119,7 @@ Full design: [WEB.md](WEB.md).
   text file in a code editor (Monaco) with conflict detection on save.
 - **Raw links** (`/dav/files/…`) open in a browser tab with the right content
   type. They're sandboxed, so an HTML file's scripts don't run there.
-- **Share links** (`/s/{token}/…`) for a file or a folder, public or with a
+- **Share links** (`/s/{token}/…`, designed, not built) for a file or a folder, public or with a
   password, optionally expiring. A shared folder with an `index.html` is a
   published website; its relative paths are its author's job.
 - Not yet: thumbnails, search, large-file and folder uploads.
@@ -156,21 +152,13 @@ Full design: [WEB.md](WEB.md).
 
 | Decision | Proposal | Status |
 |---|---|---|
-| WebDAV LOCK/UNLOCK in v1 | **Yes**, with in-memory locks. It costs almost nothing in our file stack, and macOS Finder and Windows Explorer won't write to a WebDAV share without it. The original spec ruled it out. | **Decided** 2026-11-22 |
-| Tasks (VTODO) in v1 | **Yes.** We store raw iCalendar, so tasks cost almost nothing to add. | **Decided** 2026-11-22 |
-| Who owns storage accounts | Only the admin defines storage accounts; users get mounts assigned to them. Users never see or enter storage credentials. | **Decided** 2026-11-22 |
-| Storage backends in v1 | Any rclone backend works underneath. The admin UI offers forms only for S3 and local disk. | Proposed |
-| Where users manage their own App Passwords | The user dashboard served by Nexus at `/`. The PocketBase dashboard is for admins only. | **Decided** 2026-11-22 (built) |
+| WebDAV LOCK/UNLOCK in v1 | **Yes**, with in-memory locks. Finder and Windows Explorer won't write to a WebDAV share without it. | Decided |
+| Tasks (VTODO) in v1 | **Yes.** We store raw iCalendar, so tasks cost almost nothing. | Decided |
+| Who owns storage accounts | Only the admin; users get mounts and never see storage credentials. | Decided |
+| Storage backends in v1 | Any rclone backend underneath; admin forms for local disk, S3 and WebDAV. | Proposed |
+| Where users manage App Passwords | The Nexus dashboard; the PocketBase dashboard is for admins only. | Decided |
 
-## 7. Status
+## 7. Done when
 
-Everything in this document's v1 scope is built: calendars and contacts
-on SQLite, App Passwords and the user dashboard, file mounts on local disk
-or S3 through rclone, request logs, backup and restore, and a Docker
-image. Thunderbird, rclone and Finder are checked; DAVx⁵ and Windows
-Explorer are still to check ([CLIENTS.md](CLIENTS.md)). Of the web app
-(§3.5), the user and admin dashboards and the file browser are built;
-share links are designed.
-
-**v1 is done when** the Baïkal + rclone + auth-proxy setup can be switched
+v1 is done when the Baïkal + rclone + auth-proxy setup can be switched
 off, with Thunderbird and DAVx⁵ syncing both ways through Nexus.

@@ -1,5 +1,5 @@
 // Package store implements the CalDAV and CardDAV backends on top of
-// PocketBase collections (see docs/ARCHITECTURE.md §4–5).
+// PocketBase collections (see docs/ARCHITECTURE.md).
 //
 // Both protocols share one write path: every PUT or DELETE is a single
 // transaction that checks the ETag condition, writes the object, bumps the

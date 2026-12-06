@@ -1,5 +1,5 @@
 // Package files serves each user's mounts over WebDAV at /dav/files/{uid}/
-// (docs/ARCHITECTURE.md §7). It uses golang.org/x/net/webdav on top of the
+// (docs/ARCHITECTURE.md). It uses golang.org/x/net/webdav on top of the
 // rclone VFS from internal/storage, with in-memory locks per user.
 package files
 
@@ -262,7 +262,7 @@ func (o *overwriteWriter) Write(b []byte) (int, error) {
 
 func (o *overwriteWriter) Unwrap() http.ResponseWriter { return o.ResponseWriter }
 
-// rawHeaders sets the headers of a raw file (docs/WEB.md §6.3). The file
+// rawHeaders sets the headers of a raw file (docs/ARCHITECTURE.md). The file
 // displays but can't run scripts with the viewer's session: a page's
 // scripts run only through a share link.
 func rawHeaders(w http.ResponseWriter) http.ResponseWriter {

@@ -2,7 +2,7 @@ import { onUnauthorized, token } from "./client";
 
 /**
  * A small WebDAV client for /dav/files/{uid}/…, signed in with the
- * dashboard token (docs/WEB.md §6.1). Paths here are the part after
+ * dashboard token (docs/WEB.md). Paths here are the part after
  * /dav/files/{uid}:
  * "/" is the list of mounts, "/docs/" a folder, "/docs/a.txt" a file.
  * Folders end with a slash.

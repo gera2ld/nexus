@@ -1,5 +1,5 @@
 // Package storage maps a user's mounts to rclone VFS instances
-// (docs/ARCHITECTURE.md §7). Only the admin defines storage accounts and
+// (docs/ARCHITECTURE.md). Only the admin defines storage accounts and
 // mounts; their secrets are encrypted at rest with NEXUS_ENC_KEY.
 package storage
 

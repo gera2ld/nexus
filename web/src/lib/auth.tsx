@@ -4,7 +4,7 @@ import { api, realm, refresh, setUnauthorizedHandler, signIn as pbSignIn, token,
 
 /**
  * Sets (or clears) the cookie that lets raw file links open in a new tab
- * (docs/WEB.md §3). Users only; failures just mean raw links ask for a
+ * (docs/WEB.md). Users only; failures just mean raw links ask for a
  * password, so they're ignored.
  */
 function syncSession(on: boolean) {

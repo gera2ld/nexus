@@ -1,5 +1,5 @@
 // Package auth authenticates DAV requests with App Passwords
-// (docs/ARCHITECTURE.md §6).
+// (docs/ARCHITECTURE.md).
 //
 // A DAV client signs in over HTTP Basic with the account email and an App
 // Password. The account's own password is never accepted here. Each App
@@ -198,7 +198,7 @@ func (a *AppPassword) Wrap(next http.Handler) http.Handler {
 }
 
 // SessionCookie carries the dashboard token for raw-file links opened in
-// a new tab, which send no Authorization header (docs/WEB.md §3).
+// a new tab, which send no Authorization header (docs/WEB.md).
 const SessionCookie = "nexus_session"
 
 // dashboardUser accepts the web app's PocketBase user token on /dav/files: as

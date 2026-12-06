@@ -1,8 +1,6 @@
 # Deploying Nexus
 
-Nexus is one container behind a Caddy reverse proxy that handles TLS. This
-guide was checked on 2026-11-23 with an image built from this repo, Docker
-29.8 and Caddy 2.
+Nexus is one container behind a Caddy reverse proxy that handles TLS.
 
 ## 1. Get the image
 
@@ -12,9 +10,7 @@ The image is published on GitHub Container Registry for amd64 and arm64:
 docker pull ghcr.io/gera2ld/nexus:latest
 ```
 
-The Image workflow builds on every push to `main` that changes more than
-docs, so `latest` follows `main`; **Actions → Image → Run workflow** builds
-by hand. If the package is private, the server needs `docker login
+`latest` follows `main`. If the package is private, the server needs `docker login
 ghcr.io` with a token that can read packages first.
 
 To build it yourself instead:
@@ -24,14 +20,11 @@ docker build -t nexus .                                      # for this machine
 docker buildx build --platform linux/amd64 -t nexus --load .  # e.g. on an Apple Silicon Mac for an x86 server
 ```
 
-The build stage always runs on the build machine's own platform and Go
-cross-compiles for the target, so building for another architecture is
-fast: only the final stage's one short `RUN` step runs under emulation.
-Use `nexus` instead of the GHCR name below.
+Go cross-compiles, so building for another architecture is fast. Use
+`nexus` instead of the GHCR name below.
 
-The image is about 49 MB: a static binary on Alpine with CA certificates
-and time zone data, running as the `nexus` user (uid 65532). It has a
-shell, so `docker compose exec nexus sh` works for poking around.
+The image runs as uid 65532 and has a shell, so `docker compose exec nexus
+sh` works for poking around.
 
 | Path in the container | What |
 |---|---|
@@ -99,9 +92,7 @@ That is all Caddy needs. Its defaults are what WebDAV wants: it passes the
 `Host` header through (WebDAV MOVE and COPY compare it with the
 `Destination` header), sets `X-Forwarded-For` and `X-Forwarded-Proto`,
 streams request bodies without a size limit, and handles TLS
-certificates. Checked: calendars, a 50 MB upload, MOVE, the
-`/.well-known/caldav` redirect, and the server address shown on the account
-page.
+certificates.
 
 ## 5. Tell PocketBase about Caddy (required)
 
@@ -110,16 +101,16 @@ IP proxy headers**, add `X-Forwarded-For`, and leave "use leftmost IP"
 off.
 
 Without this, every request seems to come from Caddy's address. Nexus
-blocks an address for 5 minutes after 10 failed DAV sign-ins, so one
+blocks an address for a while after repeated failed DAV sign-ins, so one
 device with an old or revoked App Password would lock out every device.
-Nexus logs a warning the first time a proxied request arrives while this
-setting is empty. Checked: without the setting, failures through one proxy
-didn't block the same client through another; with it, they did.
+Nexus logs a warning when a proxied request arrives while this setting is
+empty.
 
 ## 6. First setup
 
 1. Admin UI → `users` → New record: email and account password. There is
-   no public sign-up.
+   no public sign-up. Tick `calendars_enabled` and `contacts_enabled` for
+   users who sync calendars and contacts; both are off by default.
 2. Each user signs in at `https://dav.example.com/` and creates an
    App Password per device.
 3. Calendar and contacts apps: server `https://dav.example.com/`, the
@@ -145,7 +136,7 @@ didn't block the same client through another; with it, they did.
   contents of file mounts (use S3 versioning or an `rclone sync` to a
   second bucket; for local disk, back up the `nexus-files` volume).
 - **Restore into the running server:** admin UI → Settings → Backups →
-  Restore. PocketBase replaces `/pb_data` and restarts itself (checked).
+  Restore. PocketBase replaces `/pb_data` and restarts itself.
 - **Restore onto a new machine:** create the `nexus-data` volume, unzip the
   backup into it, start the container with the **same** `NEXUS_ENC_KEY`.
 
@@ -159,7 +150,7 @@ signed in and how it went under `meta`. Useful filters:
 - `data.meta.user = "ada@example.com"`: one person's devices.
 - `data.meta.appPassword = "Pixel phone"`: one device.
 - `data.meta.signin = "scope"`: an App Password without access to what the
-  app asked for.
+  app asked for; `"off"`: a service the admin turned off for that user.
 
 A client's first request without credentials shows as a 401 with `signin`
 `none`; that is normal.
