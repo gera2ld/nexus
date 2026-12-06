@@ -14,7 +14,9 @@ const keepMarker: Plugin = {
   },
 };
 
-const nexus = process.env.NEXUS_URL ?? "http://127.0.0.1:8090";
+// The Host header is passed through: MOVE and COPY name their destination
+// by full URL, and the server refuses one on another host.
+const nexus = { target: process.env.NEXUS_URL ?? "http://127.0.0.1:8090", changeOrigin: false };
 
 export default defineConfig({
   base: "/ui/",
