@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, Contact, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api, unwrap, type Collection } from "@/api/client";
 import { ConfirmPopover } from "@/components/ConfirmPopover";
@@ -20,6 +20,7 @@ type Values = { name: string; description: string; color: string; components: Co
 const text = {
   calendars: {
     title: "Calendars",
+    icon: CalendarDays,
     description: "Apps find new calendars on their next sync. Deleting one here removes it from every app.",
     noun: "calendar",
     items: (n: number, c?: string[]) => {
@@ -30,6 +31,7 @@ const text = {
   },
   addressbooks: {
     title: "Contacts",
+    icon: Contact,
     description: "Address books. Apps find new ones on their next sync. Deleting one here removes it from every app.",
     noun: "address book",
     items: (n: number, _c?: string[]) => (n === 1 ? "1 contact" : `${n} contacts`),
@@ -71,7 +73,7 @@ export function Collections({ kind }: { kind: Kind }) {
   if (!list.data) return <Loading error={list.error} />;
   return (
     <>
-      <PageHeader title={t.title} description={t.description}>
+      <PageHeader title={t.title} icon={t.icon} description={t.description}>
         <Button onClick={() => setCreating(true)}>
           <Plus /> New {t.noun}
         </Button>
