@@ -11,6 +11,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/danielgtaylor/huma/v2"
 
+	"nexus/internal/auth"
 	webdav "nexus/internal/dav"
 	"nexus/internal/dav/caldav"
 	"nexus/internal/dav/carddav"
@@ -69,17 +70,26 @@ type updateAddressbookInput struct {
 // kind describes one collection type for the shared handlers.
 type kind struct {
 	collection, objects, parent, seg, tag, noun string
+	scope                                       string // the App Password scope, also naming the service
 	extra                                       func(rec *core.Record, v *Collection)
 }
 
 var (
-	calendars = kind{schema.Calendars, schema.CalendarObjects, "calendar", "calendars", "calendars", "calendar",
+	calendars = kind{schema.Calendars, schema.CalendarObjects, "calendar", "calendars", "calendars", "calendar", auth.ScopeCal,
 		func(rec *core.Record, v *Collection) {
 			v.Color = rec.GetString("color")
 			v.Components = rec.GetStringSlice("components")
 		}}
-	addressbooks = kind{schema.Addressbooks, schema.Contacts, "addressbook", "contacts", "address books", "address book", nil}
+	addressbooks = kind{schema.Addressbooks, schema.Contacts, "addressbook", "contacts", "address books", "address book", auth.ScopeCard, nil}
 )
+
+// on refuses every operation while the service is off for the user.
+func (k kind) on(ctx context.Context) error {
+	if auth.ServiceOff(from(ctx).user, k.scope) {
+		return huma.Error403Forbidden(auth.ServiceOffMessage(k.scope))
+	}
+	return nil
+}
 
 func (k kind) path(uid, slug string) string { return "/dav/" + uid + "/" + k.seg + "/" + slug + "/" }
 
@@ -130,6 +140,9 @@ func (h *handlers) registerCollections(api huma.API) {
 			OperationID: "list-" + k.collection, Method: http.MethodGet, Path: base, Tags: []string{k.tag},
 			Summary: "List your " + k.tag + ", oldest first",
 		}, func(ctx context.Context, _ *struct{}) (*body[[]Collection], error) {
+			if err := k.on(ctx); err != nil {
+				return nil, err
+			}
 			recs, err := h.app.FindRecordsByFilter(k.collection, "owner = {:u}", "created", 0, 0,
 				dbx.Params{"u": from(ctx).user.Id})
 			if err != nil {
@@ -149,6 +162,9 @@ func (h *handlers) registerCollections(api huma.API) {
 			OperationID: "get-" + k.noun2(), Method: http.MethodGet, Path: base + "/{slug}", Tags: []string{k.tag},
 			Summary: "Get one " + k.noun,
 		}, func(ctx context.Context, in *slugPath) (*body[Collection], error) {
+			if err := k.on(ctx); err != nil {
+				return nil, err
+			}
 			return h.viewSlug(ctx, k, in.Slug)
 		})
 		huma.Register(api, huma.Operation{
@@ -156,6 +172,9 @@ func (h *handlers) registerCollections(api huma.API) {
 			Summary: "Delete a " + k.noun + " and everything in it", DefaultStatus: http.StatusNoContent,
 			Description: "DAV clients can't delete collections; this is the user's way to do it.",
 		}, func(ctx context.Context, in *slugPath) (*struct{}, error) {
+			if err := k.on(ctx); err != nil {
+				return nil, err
+			}
 			rec, err := h.find(ctx, k, in.Slug)
 			if err != nil {
 				return nil, err
@@ -170,6 +189,9 @@ func (h *handlers) registerCollections(api huma.API) {
 		OperationID: "create-calendar", Method: http.MethodPost, Path: "/calendars", Tags: []string{"calendars"},
 		Summary: "Create a calendar; its URL name comes from the name", DefaultStatus: http.StatusCreated,
 	}, func(ctx context.Context, in *createCalendarInput) (*body[Collection], error) {
+		if err := calendars.on(ctx); err != nil {
+			return nil, err
+		}
 		name := strings.TrimSpace(in.Body.Name)
 		if name == "" {
 			return nil, huma.Error422UnprocessableEntity("Name must not be blank.")
@@ -193,6 +215,9 @@ func (h *handlers) registerCollections(api huma.API) {
 		Summary:     "Rename, re-describe or recolour a calendar",
 		Description: "What it holds (events, tasks) is fixed at creation.",
 	}, func(ctx context.Context, in *updateCalendarInput) (*body[Collection], error) {
+		if err := calendars.on(ctx); err != nil {
+			return nil, err
+		}
 		if _, err := h.find(ctx, calendars, in.Slug); err != nil {
 			return nil, err
 		}
@@ -212,6 +237,9 @@ func (h *handlers) registerCollections(api huma.API) {
 		OperationID: "create-addressbook", Method: http.MethodPost, Path: "/addressbooks", Tags: []string{"address books"},
 		Summary: "Create an address book; its URL name comes from the name", DefaultStatus: http.StatusCreated,
 	}, func(ctx context.Context, in *createAddressbookInput) (*body[Collection], error) {
+		if err := addressbooks.on(ctx); err != nil {
+			return nil, err
+		}
 		name := strings.TrimSpace(in.Body.Name)
 		if name == "" {
 			return nil, huma.Error422UnprocessableEntity("Name must not be blank.")
@@ -232,6 +260,9 @@ func (h *handlers) registerCollections(api huma.API) {
 		OperationID: "update-addressbook", Method: http.MethodPatch, Path: "/addressbooks/{slug}", Tags: []string{"address books"},
 		Summary: "Rename or re-describe an address book",
 	}, func(ctx context.Context, in *updateAddressbookInput) (*body[Collection], error) {
+		if err := addressbooks.on(ctx); err != nil {
+			return nil, err
+		}
 		if _, err := h.find(ctx, addressbooks, in.Slug); err != nil {
 			return nil, err
 		}

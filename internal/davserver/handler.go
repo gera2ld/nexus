@@ -8,6 +8,7 @@ import (
 	"path"
 	"strings"
 
+	"nexus/internal/auth"
 	webdav "nexus/internal/dav"
 	"nexus/internal/dav/caldav"
 	"nexus/internal/dav/carddav"
@@ -38,20 +39,34 @@ func New(st *store.Store) http.Handler {
 			return
 		}
 
+		// The auth middleware already refuses a turned-off service; this
+		// keeps it out of discovery too.
+		calOff := auth.ScopeOffIn(r.Context(), auth.ScopeCal)
+		cardOff := auth.ScopeOffIn(r.Context(), auth.ScopeCard)
 		switch {
 		case len(segs) >= 2 && segs[1] == "calendars":
+			if calOff {
+				http.Error(w, auth.ServiceOffMessage(auth.ScopeCal), http.StatusForbidden)
+				return
+			}
 			cal.ServeHTTP(w, r)
 		case len(segs) >= 2 && segs[1] == "contacts":
+			if cardOff {
+				http.Error(w, auth.ServiceOffMessage(auth.ScopeCard), http.StatusForbidden)
+				return
+			}
 			card.ServeHTTP(w, r)
 		case len(segs) == 1: // /dav/ or /dav/{uid}/
-			webdav.ServePrincipal(w, r, &webdav.ServePrincipalOptions{
-				CurrentUserPrincipalPath: store.Prefix + "/" + uid + "/",
-				HomeSets: []webdav.BackendSuppliedHomeSet{
-					caldav.NewCalendarHomeSet(store.Prefix + "/" + uid + "/calendars/"),
-					carddav.NewAddressBookHomeSet(store.Prefix + "/" + uid + "/contacts/"),
-				},
-				Capabilities: []webdav.Capability{caldav.CapabilityCalendar, carddav.CapabilityAddressBook},
-			})
+			opts := &webdav.ServePrincipalOptions{CurrentUserPrincipalPath: store.Prefix + "/" + uid + "/"}
+			if !calOff {
+				opts.HomeSets = append(opts.HomeSets, caldav.NewCalendarHomeSet(store.Prefix+"/"+uid+"/calendars/"))
+				opts.Capabilities = append(opts.Capabilities, caldav.CapabilityCalendar)
+			}
+			if !cardOff {
+				opts.HomeSets = append(opts.HomeSets, carddav.NewAddressBookHomeSet(store.Prefix+"/"+uid+"/contacts/"))
+				opts.Capabilities = append(opts.Capabilities, carddav.CapabilityAddressBook)
+			}
+			webdav.ServePrincipal(w, r, opts)
 		default:
 			http.NotFound(w, r)
 		}

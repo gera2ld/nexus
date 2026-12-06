@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -13,7 +14,14 @@ import {
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
-export type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean };
+/** A header tab; with menu, it goes in the account menu instead. */
+export type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean; menu?: boolean };
+
+const tabClass = (active: boolean) =>
+  cn(
+    "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+    active && "bg-accent font-medium text-accent-foreground",
+  );
 
 export function Layout({
   title,
@@ -31,8 +39,11 @@ export function Layout({
   settings?: string;
 }) {
   const { signOut, account } = useAuth();
+  const { pathname } = useLocation();
   // The Files page fills the window: its tree and content scroll on their own.
-  const fill = useLocation().pathname.startsWith("/files");
+  const fill = pathname.startsWith("/files");
+  const tabs = nav.filter((n) => !n.menu);
+  const menu = nav.filter((n) => n.menu);
   const width = fill ? "" : "max-w-5xl";
   return (
     <div className={fill ? "flex h-svh flex-col" : "min-h-svh"}>
@@ -44,18 +55,8 @@ export function Layout({
           </Link>
           {/* On small screens the tabs get their own row, which scrolls sideways instead of wrapping. */}
           <nav className="order-last -mx-4 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto px-4 [scrollbar-width:none] md:order-none md:mx-0 md:w-auto md:px-0">
-            {nav.map(({ to, label, icon: Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cn(
-                    "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                    isActive && "bg-accent font-medium text-accent-foreground",
-                  )
-                }
-              >
+            {tabs.map(({ to, label, icon: Icon, end }) => (
+              <NavLink key={to} to={to} end={end} className={({ isActive }) => tabClass(isActive)}>
                 <Icon className="size-4" />
                 {label}
               </NavLink>
@@ -63,7 +64,7 @@ export function Layout({
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm text-muted-foreground">
             {extra}
-            {account && <AccountMenu account={account} settings={settings} onSignOut={signOut} />}
+            {account && <AccountMenu account={account} items={menu} settings={settings} onSignOut={signOut} />}
           </div>
         </div>
       </header>
@@ -80,7 +81,17 @@ function initials(a: Account) {
   return (words.length ? words.slice(0, 2).map((w) => w[0]) : [a.email[0]]).join("").toUpperCase();
 }
 
-function AccountMenu({ account, settings, onSignOut }: { account: Account; settings?: string; onSignOut: () => void }) {
+function AccountMenu({
+  account,
+  items,
+  settings,
+  onSignOut,
+}: {
+  account: Account;
+  items: NavItem[];
+  settings?: string;
+  onSignOut: () => void;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -98,6 +109,20 @@ function AccountMenu({ account, settings, onSignOut }: { account: Account; setti
           <div className="text-sm break-all text-muted-foreground">{account.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {items.length > 0 && (
+          <>
+            <DropdownMenuGroup>
+              {items.map(({ to, label, icon: Icon, end }) => (
+                <DropdownMenuItem key={to} asChild>
+                  <NavLink to={to} end={end} className={({ isActive }) => cn(isActive && "bg-accent/60 font-medium")}>
+                    <Icon /> {label}
+                  </NavLink>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+          </>
+        )}
         {settings && (
           <DropdownMenuItem asChild>
             <Link to={settings}>

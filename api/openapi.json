@@ -564,6 +564,14 @@
             "readOnly": true,
             "type": "string"
           },
+          "calendars": {
+            "description": "Whether calendars are on for this account",
+            "type": "boolean"
+          },
+          "contacts": {
+            "description": "Whether contacts are on for this account",
+            "type": "boolean"
+          },
           "email": {
             "type": "string"
           },
@@ -585,7 +593,9 @@
           "id",
           "email",
           "server",
-          "mounts"
+          "mounts",
+          "calendars",
+          "contacts"
         ],
         "type": "object"
       },

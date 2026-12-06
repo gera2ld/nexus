@@ -30,4 +30,5 @@ const (
 	SignInBlocked = "blocked" // too many failures from this address
 	SignInScope   = "scope"   // valid App Password without the needed scope
 	SignInPath    = "path"    // valid App Password outside its allowed paths
+	SignInOff     = "off"     // the service is off for this user
 )

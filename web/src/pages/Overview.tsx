@@ -8,27 +8,31 @@ import { Link } from "react-router";
 export function Overview() {
   const me = useMe();
   if (!me.data) return <Loading error={me.error} />;
-  const { id, server, email, mounts } = me.data;
+  const { id, server, email, mounts, calendars, contacts } = me.data;
+  const sync = calendars && contacts ? "Calendars and contacts" : calendars ? "Calendars" : contacts ? "Contacts" : null;
   return (
     <>
       <PageHeader title="Overview" description="What to type into your apps. Every app signs in with your email and an App Password." />
       <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Calendars and contacts</CardTitle>
-            <CardDescription>
-              For Thunderbird, DAVx⁵, Apple Calendar and the like. They find everything from the server address.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3 text-sm">
-            <Row label="Server">
-              <CopyField value={server} label="Server address" />
-            </Row>
-            <Row label="User name">
-              <CopyField value={email} label="User name" />
-            </Row>
-          </CardContent>
-        </Card>
+        {sync && (
+          <Card>
+            <CardHeader>
+              <CardTitle>{sync}</CardTitle>
+              <CardDescription>
+                For Thunderbird, DAVx⁵, {calendars ? "Apple Calendar" : "Apple Contacts"} and the like. They find everything from the server
+                address.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 text-sm">
+              <Row label="Server">
+                <CopyField value={server} label="Server address" />
+              </Row>
+              <Row label="User name">
+                <CopyField value={email} label="User name" />
+              </Row>
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardHeader>
             <CardTitle>Files</CardTitle>

@@ -40,6 +40,9 @@ func createUser(t *testing.T, app core.App, email string) (*core.Record, error) 
 	u := core.NewRecord(users)
 	u.SetEmail(email)
 	u.SetPassword("correct horse battery staple")
+	// New users have calendars and contacts off; most tests need them on.
+	u.Set("calendars_enabled", true)
+	u.Set("contacts_enabled", true)
 	return u, app.Save(u)
 }
 

@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useAction, useMe, usePasswords } from "@/hooks/queries";
 import { formatDate, scopeNames } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 type Scope = AppPassword["scopes"][number];
 const allScopes: Scope[] = ["cal", "card", "files"];
@@ -22,6 +23,13 @@ type Values = { label: string; scopes: Scope[]; paths: string[] };
 export function AppPasswords() {
   const list = usePasswords();
   const me = useMe();
+  // Scopes for services that are off for this account.
+  const off: Scope[] = [
+    ...(me.data?.calendars === false ? ["cal" as const] : []),
+    ...(me.data?.contacts === false ? ["card" as const] : []),
+  ];
+  const onScopes = allScopes.filter((s) => s !== "files" && !off.includes(s));
+  const newScopes: Scope[] = onScopes.length ? onScopes : ["files"];
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<AppPassword | null>(null);
   const [revoking, setRevoking] = useState<AppPassword | null>(null);
@@ -92,7 +100,12 @@ export function AppPasswords() {
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
                       {p.scopes.map((s) => (
-                        <Badge key={s} variant="secondary">
+                        <Badge
+                          key={s}
+                          variant="secondary"
+                          className={cn(off.includes(s) && "text-muted-foreground line-through")}
+                          title={off.includes(s) ? "Turned off for your account by an admin" : undefined}
+                        >
                           {scopeNames[s]}
                         </Badge>
                       ))}
@@ -140,7 +153,8 @@ export function AppPasswords() {
         submit="Create"
         busy={create.isPending}
         error={create.error?.message}
-        initial={{ label: "", scopes: ["cal", "card"], paths: [] }}
+        off={off}
+        initial={{ label: "", scopes: newScopes, paths: [] }}
         onSubmit={(v) =>
           create.mutate(v, {
             onSuccess: (p) => {
@@ -160,6 +174,7 @@ export function AppPasswords() {
           submit="Save"
           busy={update.isPending}
           error={update.error?.message}
+          off={off}
           initial={editing}
           onSubmit={(v) => update.mutate({ id: editing.id, ...v }, { onSuccess: () => setEditing(null) })}
         />
@@ -217,6 +232,8 @@ function PasswordForm(props: {
   /** The last save's error, shown in the form. */
   error?: string;
   initial: Values;
+  /** Scopes for services that are off; offered only if already there. */
+  off: Scope[];
   onSubmit: (v: Values) => void;
 }) {
   const [scopes, setScopes] = useState<Scope[]>(props.initial.scopes);
@@ -253,15 +270,17 @@ function PasswordForm(props: {
           </div>
           <fieldset className="grid gap-2">
             <legend className="mb-2 text-sm font-medium">Can use</legend>
-            {allScopes.map((s) => (
-              <Label key={s} className="font-normal">
-                <Checkbox
-                  checked={scopes.includes(s)}
-                  onCheckedChange={(c) => setScopes(c ? [...scopes, s] : scopes.filter((x) => x !== s))}
-                />
-                {scopeNames[s]}
-              </Label>
-            ))}
+            {allScopes
+              .filter((s) => !props.off.includes(s) || props.initial.scopes.includes(s))
+              .map((s) => (
+                <Label key={s} className="font-normal">
+                  <Checkbox
+                    checked={scopes.includes(s)}
+                    onCheckedChange={(c) => setScopes(c ? [...scopes, s] : scopes.filter((x) => x !== s))}
+                  />
+                  {scopeNames[s]}
+                </Label>
+              ))}
           </fieldset>
           <div className="grid gap-2">
             <Label htmlFor="pw-paths">Only these paths (optional)</Label>

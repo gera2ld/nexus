@@ -13,6 +13,7 @@ import (
 	"encoding/base32"
 	"encoding/hex"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -176,6 +177,12 @@ func (a *AppPassword) Wrap(next http.Handler) http.Handler {
 			http.Error(w, "this App Password is not allowed to access "+r.URL.Path, http.StatusForbidden)
 			return
 		}
+		off := OffScopes(user)
+		if want := RequiredScopes(r.URL.Path); !hasAnyScope(withoutScopes(pw.GetStringSlice("scopes"), off), want) {
+			setMeta(ctx, "signin", SignInOff)
+			http.Error(w, ServiceOffMessage(want...), http.StatusForbidden)
+			return
+		}
 		paths := pw.GetStringSlice("paths")
 		if !RequestAllowed(r, user.Id, paths) {
 			setMeta(ctx, "signin", SignInPath)
@@ -185,7 +192,7 @@ func (a *AppPassword) Wrap(next http.Handler) http.Handler {
 
 		setMeta(ctx, "signin", SignInOK)
 		a.touch(pw)
-		ctx = WithAllowedPaths(ctx, paths)
+		ctx = WithOffScopes(WithAllowedPaths(ctx, paths), off)
 		next.ServeHTTP(w, r.WithContext(principal.With(ctx, user.Id)))
 	})
 }
@@ -254,6 +261,16 @@ func (a *AppPassword) touch(pw *core.Record) {
 	if err := a.app.Save(pw); err != nil {
 		a.app.Logger().Warn("auth: update last_used_at", "error", err)
 	}
+}
+
+func withoutScopes(have, drop []string) []string {
+	var out []string
+	for _, h := range have {
+		if !slices.Contains(drop, h) {
+			out = append(out, h)
+		}
+	}
+	return out
 }
 
 func hasAnyScope(have, want []string) bool {

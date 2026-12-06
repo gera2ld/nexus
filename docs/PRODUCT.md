@@ -90,6 +90,11 @@ disagree, the client wins, as long as the spec still allows what we do.
 Nexus offers a minimal web interface for:
 
 - **Users:** create, disable and delete them, and reset their passwords.
+  Calendars and contacts can each be turned off per user
+  (`calendars_disabled`, `contacts_disabled` on the user record, in the
+  PocketBase admin UI). Off means no sync for any App Password, nothing in
+  discovery, and no page in the web app; the data stays and returns when
+  the service is turned back on. Users can't change these fields.
 - **Calendars and address books:** create, rename and delete them for any
   user. Clients can create them too, but only the admin deletes them.
 - **Storage:** configure storage accounts (S3 credentials, local paths) and

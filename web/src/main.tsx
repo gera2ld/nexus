@@ -6,6 +6,7 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import { ApiError, realm } from "@/api/client";
 import { Layout, Loading, NotFound, type NavItem } from "@/components/Layout";
 import { Toaster } from "@/components/ui/sonner";
+import { useMe } from "@/hooks/queries";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { Mounts } from "@/pages/admin/Mounts";
 import { Storage } from "@/pages/admin/Storage";
@@ -26,10 +27,12 @@ const queryClient = new QueryClient({
   },
 });
 
-const accountNav: NavItem[] = [
+/** service: shown only while /me says it's on for this user. */
+const accountNav: (NavItem & { service?: "calendars" | "contacts" })[] = [
   { to: "/files", label: "Files", icon: FolderOpen },
-  { to: "/account/calendars", label: "Calendars", icon: CalendarDays },
-  { to: "/account/contacts", label: "Contacts", icon: Contact },
+  // Calendars and contacts are mostly for sync apps; their pages sit in the account menu.
+  { to: "/account/calendars", label: "Calendars", icon: CalendarDays, menu: true, service: "calendars" },
+  { to: "/account/contacts", label: "Contacts", icon: Contact, menu: true, service: "contacts" },
 ];
 
 const adminNav: NavItem[] = [
@@ -44,6 +47,12 @@ const pocketbaseLink = (
   </a>
 );
 
+function AccountLayout() {
+  const me = useMe();
+  const nav = accountNav.filter((n) => !n.service || me.data?.[n.service]);
+  return <Layout title="Nexus" home="/" nav={nav} settings="/account/settings" />;
+}
+
 // The user pages (/, /account and /files) and /admin are separate sign-ins (users and superusers), so each
 // page load gets only its own routes; moving between them is a page load.
 const router = createBrowserRouter(
@@ -52,7 +61,7 @@ const router = createBrowserRouter(
         {
           // The overview is the home page; the rest live under /account.
           path: "/",
-          element: <Layout title="Nexus" home="/" nav={accountNav} settings="/account/settings" />,
+          element: <AccountLayout />,
           children: [
             { index: true, element: <Overview /> },
             { path: "account/settings", element: <Settings /> },

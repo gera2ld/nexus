@@ -4,7 +4,7 @@
     "listRule": "id = @request.auth.id",
     "viewRule": "id = @request.auth.id",
     "createRule": null,
-    "updateRule": "id = @request.auth.id",
+    "updateRule": "id = @request.auth.id && @request.body.calendars_enabled:isset = false && @request.body.contacts_enabled:isset = false",
     "deleteRule": "id = @request.auth.id",
     "name": "users",
     "type": "auth",
@@ -120,6 +120,26 @@
         "system": false,
         "thumbs": [],
         "type": "file"
+      },
+      {
+        "help": "Turns on calendars for this user: CalDAV sync and the Calendars page. Off for new users.",
+        "hidden": false,
+        "id": "bool3741958206",
+        "name": "calendars_enabled",
+        "presentable": false,
+        "required": false,
+        "system": false,
+        "type": "bool"
+      },
+      {
+        "help": "Turns on contacts for this user: CardDAV sync and the Contacts page. Off for new users.",
+        "hidden": false,
+        "id": "bool1628403957",
+        "name": "contacts_enabled",
+        "presentable": false,
+        "required": false,
+        "system": false,
+        "type": "bool"
       },
       {
         "hidden": false,

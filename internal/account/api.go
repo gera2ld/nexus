@@ -9,6 +9,7 @@ package account
 import (
 	"context"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -107,6 +108,9 @@ type Me struct {
 	Email  string  `json:"email"`
 	Server string  `json:"server" doc:"Origin clients should use, e.g. https://dav.example.com"`
 	Mounts []Mount `json:"mounts"`
+	// Off until an admin turns them on for the user (docs/PRODUCT.md).
+	Calendars bool `json:"calendars" doc:"Whether calendars are on for this account"`
+	Contacts  bool `json:"contacts" doc:"Whether contacts are on for this account"`
 }
 
 // AppPassword is what the API returns; never the hash.
@@ -206,7 +210,11 @@ func (h *handlers) me(ctx context.Context, _ *struct{}) (*body[Me], error) {
 		}
 		mounts = append(mounts, m)
 	}
-	return &body[Me]{Me{ID: c.user.Id, Email: c.user.Email(), Server: requestOrigin(c.req), Mounts: mounts}}, nil
+	return &body[Me]{Me{
+		ID: c.user.Id, Email: c.user.Email(), Server: requestOrigin(c.req), Mounts: mounts,
+		Calendars: !auth.ServiceOff(c.user, auth.ScopeCal),
+		Contacts:  !auth.ServiceOff(c.user, auth.ScopeCard),
+	}}, nil
 }
 
 func (h *handlers) listPasswords(ctx context.Context, _ *struct{}) (*body[[]AppPassword], error) {
@@ -229,6 +237,9 @@ func (h *handlers) createPassword(ctx context.Context, in *createPasswordInput) 
 		return nil, huma.Error422UnprocessableEntity("Label must not be blank.")
 	}
 	scopes := cleanScopes(in.Body.Scopes)
+	if err := refuseOffScopes(from(ctx).user, scopes, nil); err != nil {
+		return nil, err
+	}
 	paths, err := auth.NormalizePaths(in.Body.Paths, uid)
 	if err != nil {
 		return nil, huma.Error422UnprocessableEntity(err.Error())
@@ -284,7 +295,11 @@ func (h *handlers) updatePassword(ctx context.Context, in *updatePasswordInput) 
 		rec.Set("label", label)
 	}
 	if in.Body.Scopes != nil {
-		rec.Set("scopes", cleanScopes(in.Body.Scopes))
+		scopes := cleanScopes(in.Body.Scopes)
+		if err := refuseOffScopes(from(ctx).user, scopes, rec.GetStringSlice("scopes")); err != nil {
+			return nil, err
+		}
+		rec.Set("scopes", scopes)
 	}
 	if in.Body.Paths != nil {
 		paths, err := auth.NormalizePaths(*in.Body.Paths, from(ctx).user.Id)
@@ -312,6 +327,21 @@ func (h *handlers) revokePassword(ctx context.Context, in *idPath) (*body[AppPas
 		}
 	}
 	return &body[AppPassword]{view(rec)}, nil
+}
+
+// refuseOffScopes refuses scopes for turned-off services, unless the
+// password already had them: it keeps them for when the service is back.
+func refuseOffScopes(user *core.Record, scopes, had []string) error {
+	var added []string
+	for _, s := range scopes {
+		if auth.ServiceOff(user, s) && !slices.Contains(had, s) {
+			added = append(added, s)
+		}
+	}
+	if len(added) > 0 {
+		return huma.Error422UnprocessableEntity(auth.ServiceOffMessage(added...))
+	}
+	return nil
 }
 
 // cleanScopes dedupes and sorts; Huma has already checked the values.
