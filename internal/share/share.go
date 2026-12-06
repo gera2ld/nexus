@@ -92,9 +92,11 @@ func (s *Server) Register(r *router.Router[*core.RequestEvent]) {
 		s.serve(e)
 		return nil
 	}
-	// A visitor's Authorization header is none of PocketBase's business.
-	r.Any(Prefix+"{token}", h).Unbind(apis.DefaultRejectUnknownTokenMiddlewareId)
-	r.Any(Prefix+"{token}/{path...}", h).Unbind(apis.DefaultRejectUnknownTokenMiddlewareId)
+	// A visitor's Authorization header is none of PocketBase's business, and
+	// serve sets the CORS header itself.
+	unbind := []string{apis.DefaultRejectUnknownTokenMiddlewareId, apis.DefaultCorsMiddlewareId}
+	r.Any(Prefix+"{token}", h).Unbind(unbind...)
+	r.Any(Prefix+"{token}/{path...}", h).Unbind(unbind...)
 }
 
 func (s *Server) serve(e *core.RequestEvent) {
@@ -120,7 +122,12 @@ func (s *Server) serve(e *core.RequestEvent) {
 	e.Set(apis.RequestEventKeyLogMeta, auth.LogMeta{"share": sh.Id})
 	base := Prefix + token + "/"
 
-	if sh.GetString("password_hash") != "" && !s.unlocked(r, sh) {
+	if sh.GetString("password_hash") == "" {
+		// A shared page's origin is opaque, so its module scripts, fonts
+		// and fetches of its own files are cross-origin requests. A public
+		// link has nothing to hide from any origin.
+		h.Set("Access-Control-Allow-Origin", "*")
+	} else if !s.unlocked(r, sh) {
 		s.password(w, r, sh, base, e.RealIP())
 		return
 	}

@@ -117,6 +117,11 @@ listing itself; a listing links files to their viewer.
   files. The cost: no `localStorage`, IndexedDB or cookies for published
   pages; if that's ever needed, shares move to a second hostname. Also
   `Referrer-Policy: no-referrer` (the token mustn't leak) and `nosniff`.
+- **CORS:** from an opaque origin, a page's module scripts, fonts and
+  fetches of its own files are cross-origin, so public links send
+  `Access-Control-Allow-Origin: *` (set by Nexus, not left to PocketBase's
+  default). Password links don't: those requests carry no cookie anyway,
+  so a protected site works only with classic scripts.
 - **Passwords:** a form on Nexus's own page, posted to the same address;
   success sets a cookie scoped to `/s/{token}/` holding an expiry and an
   HMAC over the token and expiry, keyed by the password's hash, so a new

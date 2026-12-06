@@ -48,7 +48,7 @@ func TestShareFile(t *testing.T) {
 		t.Fatalf("file: %d %q", r.code, r.body)
 	}
 	if r.hdr.Get("Content-Security-Policy") != share.PageCSP || r.hdr.Get("Referrer-Policy") != "no-referrer" ||
-		!strings.Contains(r.hdr.Get("Content-Type"), "charset=utf-8") {
+		!strings.Contains(r.hdr.Get("Content-Type"), "charset=utf-8") || r.hdr.Get("Access-Control-Allow-Origin") != "*" {
 		t.Errorf("headers: %v", r.hdr)
 	}
 	// The token alone redirects to the file's name; other names are 404.
@@ -150,8 +150,13 @@ func TestSharePassword(t *testing.T) {
 	if len(ck) != 1 || ck[0].Path != "/s/"+strings.Split(strings.TrimPrefix(sh.URL, "http://example.com/s/"), "/")[0]+"/" || !ck[0].HttpOnly {
 		t.Fatalf("cookie: %+v", ck)
 	}
-	if r := f.get(sh.URL, ck[0]); r.code != 200 || r.body != "secret" {
+	r = f.get(sh.URL, ck[0])
+	if r.code != 200 || r.body != "secret" {
 		t.Errorf("with cookie: %d %q", r.code, r.body)
+	}
+	// Other origins may not read a password-protected link.
+	if r.hdr.Get("Access-Control-Allow-Origin") != "" {
+		t.Errorf("CORS on a password link: %v", r.hdr)
 	}
 	// A new password locks out the old cookie.
 	f.do("PATCH", "/api/nexus/shares/"+sh.ID, map[string]any{"password": "new one"}, bearer(f.userTok))
