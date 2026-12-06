@@ -10,11 +10,12 @@ import {
   FolderPlus,
   MoreHorizontal,
   Pencil,
+  Search,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
-import { useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { badName, list, mkcol, mountOf, parentOf, rawPath, remove, setUser, transfer, upload, type Entry } from "@/api/dav";
@@ -57,7 +58,7 @@ export function Files() {
   return (
     <div className="grid min-h-0 flex-1 gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
       <aside className="hidden min-h-0 overflow-y-auto md:block">
-        <Tree current={folder ? p : parentOf(p)} />
+        <Tree current={p} />
       </aside>
       <section className="flex min-h-0 min-w-0 flex-col overflow-y-auto">
         {folder ? <FolderView key={p} path={p} /> : <FileView key={p} path={p} />}
@@ -70,66 +71,160 @@ export function Files() {
 
 export const useListing = (p: string, enabled = true) => useQuery({ queryKey: ["dav", p], queryFn: () => list(p), enabled, retry: false });
 
+/** The folders above p, outermost first: "/a/b/c.txt" → "/a/", "/a/b/". */
+const ancestors = (p: string) => {
+  const parts = p.split("/").filter(Boolean);
+  return parts.slice(0, -1).map((_, i) => "/" + parts.slice(0, i + 1).join("/") + "/");
+};
+
+/**
+ * What a filter leaves in the tree. It looks only at listings already
+ * loaded, the folders opened so far: each match, the folders above it
+ * (opened to show it) and everything inside a matching folder. A folder
+ * with no match stays too unless all of it is loaded, since its unloaded
+ * parts may hold one.
+ */
+type Filtered = { shown: (p: string) => boolean; opened: Set<string>; any: boolean };
+
+function useFiltered(filter: string): Filtered | null {
+  const qc = useQueryClient();
+  // Listings arrive as folders open; recompute when the cache changes.
+  const [, setVersion] = useState(0);
+  const active = filter.trim() !== "";
+  useEffect(() => {
+    if (!active) return;
+    return qc.getQueryCache().subscribe(() => setVersion((v) => v + 1));
+  }, [qc, active]);
+  if (!active) return null;
+  const needle = filter.trim().toLocaleLowerCase();
+  const keep = new Set<string>();
+  const opened = new Set<string>();
+  const matchedDirs: string[] = [];
+  const listings = new Map<string, Entry[]>();
+  for (const [key, entries] of qc.getQueriesData<Entry[]>({ queryKey: ["dav"] })) {
+    if (entries) listings.set(key[1] as string, entries);
+  }
+  // Whether a folder and every folder below it are listed.
+  const settled = new Map<string, boolean>();
+  const isSettled = (p: string): boolean => {
+    let v = settled.get(p);
+    if (v === undefined) {
+      const entries = listings.get(p);
+      v = !!entries && entries.every((e) => !e.dir || isSettled(e.path));
+      settled.set(p, v);
+    }
+    return v;
+  };
+  for (const entries of listings.values()) {
+    for (const e of entries) {
+      if (!e.name.toLocaleLowerCase().includes(needle)) continue;
+      keep.add(e.path);
+      if (e.dir) matchedDirs.push(e.path);
+      for (const a of ancestors(e.path)) {
+        keep.add(a);
+        opened.add(a);
+      }
+    }
+  }
+  return {
+    shown: (p) => keep.has(p) || matchedDirs.some((d) => p !== d && p.startsWith(d)) || (p.endsWith("/") && !isSettled(p)),
+    opened,
+    any: keep.size > 0,
+  };
+}
+
 function Tree({ current }: { current: string }) {
   const top = useListing("/");
   const link = useFilesLink();
+  const [filter, setFilter] = useState("");
+  const filtered = useFiltered(filter);
   return (
-    <nav aria-label="Mounts and folders" className="text-sm">
+    <nav aria-label="Mounts, folders and files" className="text-sm">
+      <div className="relative mb-2">
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setFilter("")}
+          placeholder="Filter open folders"
+          aria-label="Filter the names in open folders"
+          className="h-8 pl-8"
+        />
+      </div>
       <Link to={link("/")} className={cn("block rounded-md px-2 py-1 font-medium hover:bg-accent", current === "/" && "bg-accent")}>
         Files
       </Link>
       <ul className="mt-1">
         {top.data?.map((m) => (
-          <TreeNode key={m.path} entry={m} current={current} depth={0} />
+          <TreeNode key={m.path} entry={m} current={current} depth={0} filtered={filtered} />
         ))}
       </ul>
+      {filtered && !filtered.any && <p className="px-2 py-1 text-muted-foreground">No matches in loaded folders.</p>}
     </nav>
   );
 }
 
-function TreeNode({ entry, current, depth }: { entry: Entry; current: string; depth: number }) {
-  const onPath = current.startsWith(entry.path);
+function TreeNode({ entry, current, depth, filtered }: { entry: Entry; current: string; depth: number; filtered: Filtered | null }) {
+  const onPath = entry.dir && current.startsWith(entry.path);
   const [open, setOpen] = useState(onPath);
-  // Opens when the current folder moves inside it (set during render, as
-  // React recommends for state that follows a prop).
+  // Opens when the current folder or file moves inside it (set during
+  // render, as React recommends for state that follows a prop).
   const [wasOnPath, setWasOnPath] = useState(onPath);
   if (onPath !== wasOnPath) {
     setWasOnPath(onPath);
     if (onPath) setOpen(true);
   }
-  const q = useListing(entry.path, open);
-  const dirs = q.data?.filter((e) => e.dir) ?? [];
+  // A filter opens the folders above its matches without touching what
+  // the user opened; clearing it puts the tree back as it was.
+  const forced = !!filtered?.opened.has(entry.path);
+  const expanded = open || forced;
+  const q = useListing(entry.path, entry.dir && expanded);
+  const children = q.data ?? [];
   const link = useFilesLink();
   const me = useMe();
-  const type = me.data?.mounts.find((m) => m.name === entry.name)?.type;
+  const type = depth === 0 ? me.data?.mounts.find((m) => m.name === entry.name)?.type : undefined;
+  // Filtered-out rows are hidden, not unmounted, so they keep their open state.
   return (
-    <li>
+    <li hidden={filtered ? !filtered.shown(entry.path) : undefined}>
       <div
         className={cn("flex items-center rounded-md hover:bg-accent", current === entry.path && "bg-accent font-medium")}
         style={{ paddingLeft: depth * 12 }}
       >
-        <button
-          type="button"
-          className="grid size-6 shrink-0 place-items-center text-muted-foreground"
-          aria-label={open ? `Collapse ${entry.name}` : `Expand ${entry.name}`}
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
+        {entry.dir ? (
+          <button
+            type="button"
+            className="grid size-6 shrink-0 place-items-center text-muted-foreground"
+            aria-label={expanded ? `Collapse ${entry.name}` : `Expand ${entry.name}`}
+            aria-expanded={expanded}
+            disabled={forced}
+            onClick={() => setOpen(!open)}
+          >
+            <ChevronRight className={cn("size-3.5 transition-transform", expanded && "rotate-90")} />
+          </button>
+        ) : (
+          <span className="size-6 shrink-0" />
+        )}
+        <Link
+          to={link(entry.path)}
+          aria-current={current === entry.path ? "page" : undefined}
+          className="flex min-w-0 flex-1 items-center gap-1.5 py-1 pr-2"
+          title={entry.name}
         >
-          <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} />
-        </button>
-        <Link to={link(entry.path)} className="flex min-w-0 flex-1 items-center gap-1.5 py-1 pr-2">
           {depth === 0 ? (
             <MountIcon type={type} className="size-4 shrink-0 text-muted-foreground" />
-          ) : (
+          ) : entry.dir ? (
             <Folder className="size-4 shrink-0 text-muted-foreground" />
+          ) : (
+            <File className="size-4 shrink-0 text-muted-foreground" />
           )}
           <span className="truncate">{entry.name}</span>
         </Link>
       </div>
-      {open && dirs.length > 0 && (
+      {expanded && children.length > 0 && (
         <ul>
-          {dirs.map((d) => (
-            <TreeNode key={d.path} entry={d} current={current} depth={depth + 1} />
+          {children.map((d) => (
+            <TreeNode key={d.path} entry={d} current={current} depth={depth + 1} filtered={filtered} />
           ))}
         </ul>
       )}
