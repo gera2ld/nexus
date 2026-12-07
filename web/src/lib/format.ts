@@ -24,3 +24,12 @@ export function formatSize(n: number) {
 export function formatTime(d?: Date) {
   return d && !Number.isNaN(d.getTime()) ? d.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : "—";
 }
+
+/** Whether every word of the search is somewhere in the texts, in any case and order. */
+export function matches(search: string, ...texts: string[]): boolean {
+  const all = texts.join("\n").toLocaleLowerCase();
+  return search
+    .toLocaleLowerCase()
+    .split(/\s+/)
+    .every((word) => all.includes(word));
+}

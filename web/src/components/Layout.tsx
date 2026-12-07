@@ -70,7 +70,7 @@ export function Layout({ nav, admin }: { nav: NavItem[]; admin?: NavItem[] }) {
 }
 
 /** The account's Libravatar picture, or its initials while there's none. */
-export function AccountAvatar({ account, className }: { account: Account; className?: string }) {
+export function AccountAvatar({ account, className }: { account: Pick<Account, "email" | "name">; className?: string }) {
   const src = useAvatarURL(account.email);
   return (
     <Avatar className={className}>
@@ -81,7 +81,7 @@ export function AccountAvatar({ account, className }: { account: Account; classN
 }
 
 /** Up to two initials from the name, else the email's first letter. */
-function initials(a: Account) {
+function initials(a: Pick<Account, "email" | "name">) {
   const words = (a.name ?? "").trim().split(/\s+/).filter(Boolean);
   return (words.length ? words.slice(0, 2).map((w) => w[0]) : [a.email[0]]).join("").toUpperCase();
 }

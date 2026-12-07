@@ -1,9 +1,10 @@
-import { FolderOpen, Plus } from "lucide-react";
+import { FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { api, unwrap, type AdminMount } from "@/api/client";
 import { Confirm } from "@/components/Confirm";
 import { Loading, PageHeader } from "@/components/Layout";
+import { Pager, usePages } from "@/components/Pager";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -12,14 +13,26 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { UserLabel, UserPicker } from "@/components/UserPicker";
 import { typeNames, useAccounts, useMounts, useUsers } from "@/hooks/admin";
 import { useAction } from "@/hooks/queries";
 import { t } from "@/i18n";
+import { matches } from "@/lib/format";
 import { FolderBrowser } from "./FolderBrowser";
+
+/**
+ * The buttons' column, which stays in view while the table scrolls sideways.
+ * It covers what scrolls under it, so its background is the row's made
+ * opaque. Its line is a shadow: collapsed borders don't stay with the cell.
+ */
+const pinned =
+  "sticky right-0 w-0 bg-background transition-colors in-[tr:hover]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))] max-md:shadow-[inset_1px_0_var(--border)]";
 
 export function Mounts() {
   const list = useMounts();
   const accounts = useAccounts();
+  const [search, setSearch] = useState("");
+  const [userId, setUserId] = useState("");
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<AdminMount | null>(null);
   const [deleting, setDeleting] = useState<AdminMount | null>(null);
@@ -28,6 +41,15 @@ export function Mounts() {
     ["mounts", "storage-accounts"],
     t.admin.mountRemoved,
   );
+
+  // Only users who have mounts are worth filtering by.
+  const users = [...new Map(list.data?.map((m) => [m.user.id, m.user])).values()];
+  // Removing a user's last mount drops the filter with it.
+  const user = users.some((u) => u.id === userId) ? userId : "";
+  const found = (list.data ?? []).filter(
+    (m) => (!user || m.user.id === user) && matches(search, m.name, m.user.name, m.user.email, m.account.name, m.remotePath),
+  );
+  const pages = usePages(found);
 
   if (!list.data || !accounts.data) return <Loading error={list.error ?? accounts.error} />;
   const noAccounts = accounts.data.length === 0;
@@ -48,47 +70,87 @@ export function Mounts() {
       ) : list.data.length === 0 ? (
         <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{t.admin.noMounts}</p>
       ) : (
-        <div className="rounded-lg border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t.admin.user}</TableHead>
-                <TableHead>{t.admin.folder}</TableHead>
-                <TableHead>{t.storage}</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.data.map((m, i) => (
-                <TableRow key={m.id}>
-                  <TableCell className={i > 0 && list.data[i - 1].user.id === m.user.id ? "text-muted-foreground/60" : undefined}>
-                    {m.user.email}
-                  </TableCell>
-                  <TableCell>
-                    <span className="font-mono">{m.name}</span>
-                    {m.readOnly && (
-                      <Badge variant="outline" className="ml-2">
-                        {t.readOnlyTag}
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="max-w-64 whitespace-normal">
-                    <div>{m.account.name}</div>
-                    <div className="font-mono text-xs break-all text-muted-foreground">{m.remotePath || t.admin.allBuckets}</div>
-                  </TableCell>
-                  <TableCell className="text-right whitespace-nowrap">
-                    <Button variant="ghost" size="sm" onClick={() => setEditing(m)}>
-                      {t.edit}
-                    </Button>
-                    <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setDeleting(m)}>
-                      {t.remove}
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <>
+          <div className="mb-3 flex flex-wrap gap-2">
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                pages.setPage(0);
+              }}
+              placeholder={t.admin.searchMounts}
+              aria-label={t.admin.searchMounts}
+              className="h-auto min-h-9 min-w-48 flex-1"
+            />
+            <UserPicker
+              label={t.admin.user}
+              users={users}
+              value={user}
+              all={t.admin.allUsers}
+              onChange={(id) => {
+                setUserId(id);
+                pages.setPage(0);
+              }}
+              className="w-64 max-sm:w-full"
+            />
+          </div>
+          {found.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{t.admin.noMatches}</p>
+          ) : (
+            <div className="overflow-hidden rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t.admin.user}</TableHead>
+                    <TableHead>{t.admin.folder}</TableHead>
+                    <TableHead>{t.storage}</TableHead>
+                    <TableHead className={pinned} />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pages.shown.map((m) => (
+                    <TableRow key={m.id}>
+                      <TableCell className="max-w-56">
+                        <UserLabel user={m.user} className="min-w-40" />
+                      </TableCell>
+                      <TableCell>
+                        <span className="font-mono">{m.name}</span>
+                        {m.readOnly && (
+                          <Badge variant="outline" className="ml-2">
+                            {t.readOnlyTag}
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="max-w-64 whitespace-normal">
+                        <div className="min-w-40">{m.account.name}</div>
+                        <div className="font-mono text-xs break-all text-muted-foreground">{m.remotePath || t.admin.allBuckets}</div>
+                      </TableCell>
+                      <TableCell className={pinned}>
+                        <div className="flex justify-end gap-1">
+                          <Button variant="ghost" size="icon" aria-label={t.editNamed(m.name)} title={t.edit} onClick={() => setEditing(m)}>
+                            <Pencil />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive hover:text-destructive"
+                            aria-label={t.admin.removeOption(m.name)}
+                            title={t.remove}
+                            onClick={() => setDeleting(m)}
+                          >
+                            <Trash2 />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+          <Pager {...pages} />
+        </>
       )}
 
       {creating && <MountForm onClose={() => setCreating(false)} />}
@@ -142,21 +204,14 @@ function MountForm({ mount, onClose }: { mount?: AdminMount; onClose: () => void
           <form onSubmit={submit} className="grid gap-5">
             <DialogHeader>
               <DialogTitle>{mount ? t.editNamed(mount.name) : t.admin.newMount}</DialogTitle>
-              <DialogDescription>{mount ? t.admin.mountFor(mount.user.email) : t.admin.newMountText}</DialogDescription>
+              <DialogDescription>{t.admin.newMountText}</DialogDescription>
             </DialogHeader>
-            {!mount && (
+            {mount ? (
+              <UserLabel user={mount.user} className="text-sm" />
+            ) : (
               <div className="grid gap-2">
                 <Label htmlFor="m-user">{t.admin.user}</Label>
-                <NativeSelect id="m-user" required value={userId} onChange={(e) => setUserId(e.target.value)}>
-                  <option value="" disabled>
-                    {users.data ? t.admin.chooseUser : t.loading}
-                  </option>
-                  {users.data?.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name ? `${u.name} <${u.email}>` : u.email}
-                    </option>
-                  ))}
-                </NativeSelect>
+                <UserPicker id="m-user" label={t.admin.user} users={users.data} value={userId} onChange={setUserId} />
               </div>
             )}
             <div className="grid gap-2">
@@ -209,7 +264,7 @@ function MountForm({ mount, onClose }: { mount?: AdminMount; onClose: () => void
               <Button type="button" variant="outline" onClick={onClose}>
                 {t.cancel}
               </Button>
-              <Button type="submit" disabled={save.isPending}>
+              <Button type="submit" disabled={save.isPending || (!mount && !userId)}>
                 {mount ? t.save : t.create}
               </Button>
             </DialogFooter>

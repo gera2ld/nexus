@@ -1,22 +1,10 @@
-import {
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Copy,
-  ExternalLink,
-  FileDown,
-  Link2,
-  List,
-  Lock,
-  MoreHorizontal,
-  Pencil,
-  Trash2,
-} from "lucide-react";
+import { Clock, Copy, ExternalLink, FileDown, Link2, List, Lock, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap, type Share } from "@/api/client";
 import { Confirm } from "@/components/Confirm";
 import { Loading, PageHeader } from "@/components/Layout";
+import { Pager, usePages } from "@/components/Pager";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -34,8 +22,6 @@ import { useAuth } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { EntryIcon } from "@/pages/files/common";
 import { isExpired, sharedPath as where, ShareDialog, ShareForm, type Shareable } from "@/pages/files/ShareDialog";
-
-const PAGE = 20;
 
 /** The address to hand out: a file's viewer, or a folder's site or listing. */
 const linkOf = (s: Share) => s.viewUrl || s.url;
@@ -63,17 +49,13 @@ function byEntry(list: Share[]): Entry[] {
 export function Shares() {
   const { account } = useAuth();
   const list = useShares();
-  const [page, setPage] = useState(0);
   const [editing, setEditing] = useState<Share | null>(null);
   const [deleting, setDeleting] = useState<Share | null>(null);
   const [managing, setManaging] = useState<Entry | null>(null);
   const remove = useAction((id: string) => unwrap(api.DELETE("/shares/{id}", { params: { path: { id } } })), ["shares"], t.shares.deleted);
 
   const all = byEntry(list.data ?? []);
-  const pages = Math.max(1, Math.ceil(all.length / PAGE));
-  // Deleting the last link of the last page moves back a page.
-  const at = Math.min(page, pages - 1);
-  const shown = all.slice(at * PAGE, (at + 1) * PAGE);
+  const pages = usePages(all);
 
   return (
     <>
@@ -97,7 +79,7 @@ export function Shares() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {shown.map((e) => {
+                {pages.shown.map((e) => {
                   const [s] = e.links;
                   const many = e.links.length > 1;
                   const expired = e.links.filter(isExpired).length;
@@ -161,23 +143,7 @@ export function Shares() {
               </TableBody>
             </Table>
           </div>
-          {pages > 1 && (
-            <nav aria-label={t.shares.pages} className="mt-3 flex items-center justify-end gap-2 text-sm text-muted-foreground">
-              <span>{t.shares.range(at * PAGE + 1, at * PAGE + shown.length, all.length)}</span>
-              <Button variant="outline" size="icon" aria-label={t.shares.previousPage} disabled={at === 0} onClick={() => setPage(at - 1)}>
-                <ChevronLeft />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label={t.shares.nextPage}
-                disabled={at >= pages - 1}
-                onClick={() => setPage(at + 1)}
-              >
-                <ChevronRight />
-              </Button>
-            </nav>
-          )}
+          <Pager {...pages} />
         </>
       )}
 
