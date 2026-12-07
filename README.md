@@ -26,7 +26,7 @@ them.
    no public sign-up.
 3. For files, add storage and give the user a mount at
    `https://dav.example.com/admin`.
-4. The user signs in at `https://dav.example.com/` and creates an
+4. The user signs in at `https://dav.example.com/login` and creates an
    App Password for each device.
 
 ## Connect your apps

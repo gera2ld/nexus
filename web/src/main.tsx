@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { CalendarDays, Contact, ExternalLink, HardDrive, Link2, Plug, Users } from "lucide-react";
-import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
+import { createBrowserRouter, Navigate, RouterProvider, useLocation } from "react-router";
 import { ApiError, realm } from "@/api/client";
 import { Layout, Loading, NotFound, type NavItem } from "@/components/Layout";
 import { Toaster } from "@/components/ui/sonner";
@@ -14,6 +14,7 @@ import { Settings } from "@/pages/Settings";
 import { Files } from "@/pages/files/Files";
 import { Collections } from "@/pages/Collections";
 import { Connect } from "@/pages/Connect";
+import { Landing } from "@/pages/Landing";
 import { Shares } from "@/pages/Shares";
 import { SignIn } from "@/pages/SignIn";
 import "./index.css";
@@ -49,6 +50,36 @@ const pocketbaseLink = (
   </a>
 );
 
+const checking = (
+  <div className="p-6">
+    <Loading />
+  </div>
+);
+
+/** The user sign-in page; goes on to the page that asked for it, else Files. */
+function Login() {
+  const { signedIn } = useAuth();
+  // In history state, not the URL, so a link can't choose where sign-in leads.
+  const from = (useLocation().state as { from?: string } | null)?.from;
+  if (signedIn === null) return checking;
+  return signedIn ? <Navigate to={from ?? "/files"} replace /> : <SignIn />;
+}
+
+/** The user pages, which send signed-out visitors to /login. */
+function Account() {
+  const { signedIn } = useAuth();
+  const { pathname, search, hash } = useLocation();
+  if (signedIn === null) return checking;
+  return signedIn ? <AccountLayout /> : <Navigate to="/login" state={{ from: pathname + search + hash }} replace />;
+}
+
+/** The admin pages, which show their sign-in in place. */
+function Admin() {
+  const { signedIn } = useAuth();
+  if (signedIn === null) return checking;
+  return signedIn ? <Layout title="Nexus admin" home="/admin" nav={adminNav} extra={pocketbaseLink} /> : <SignIn />;
+}
+
 function AccountLayout() {
   const me = useMe();
   const shares = useShares().data?.length;
@@ -58,17 +89,17 @@ function AccountLayout() {
   return <Layout title="Nexus" home="/files" nav={nav} settings="/account/settings" />;
 }
 
-// The user pages (/, /account and /files) and /admin are separate sign-ins (users and superusers), so each
+// The user pages (/, /login, /account and /files) and /admin are separate sign-ins (users and superusers), so each
 // page load gets only its own routes; moving between them is a page load.
 const router = createBrowserRouter(
   realm === "users"
     ? [
+        { path: "/", element: <Landing /> },
+        { path: "/login", element: <Login /> },
         {
-          // Files is the home page; the rest live under /account.
-          path: "/",
-          element: <AccountLayout />,
+          // Files is the dashboard's home page; the rest live under /account.
+          element: <Account />,
           children: [
-            { index: true, element: <Navigate to="/files" replace /> },
             { path: "account/connect", element: <Connect /> },
             { path: "account/settings", element: <Settings /> },
             { path: "account/calendars", element: <Collections key="calendars" kind="calendars" /> },
@@ -77,14 +108,14 @@ const router = createBrowserRouter(
             // /files shows the mounts too, so there's nothing to redirect.
             { path: "files", element: <Files /> },
             { path: "files/:uid/*", element: <Files /> },
-            { path: "*", element: <NotFound home="/" /> },
+            { path: "*", element: <NotFound home="/files" /> },
           ],
         },
       ]
     : [
         {
           path: "/admin",
-          element: <Layout title="Nexus admin" home="/admin" nav={adminNav} extra={pocketbaseLink} />,
+          element: <Admin />,
           children: [
             // Storage is the admin home page, as Files is the user's.
             { index: true, element: <Storage /> },
@@ -95,23 +126,11 @@ const router = createBrowserRouter(
       ],
 );
 
-function App() {
-  const { signedIn } = useAuth();
-  if (signedIn === null)
-    return (
-      <div className="p-6">
-        <Loading />
-      </div>
-    );
-  if (!signedIn) return <SignIn />;
-  return <RouterProvider router={router} />;
-}
-
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <App />
+        <RouterProvider router={router} />
       </AuthProvider>
       <Toaster position="bottom-right" />
     </QueryClientProvider>

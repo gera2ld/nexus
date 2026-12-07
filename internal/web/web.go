@@ -1,5 +1,5 @@
 // Package web serves the web app built from web/ (npm run build writes it
-// to dist). Every app path (/, /account/…, /admin and /files) gets
+// to dist). Every app path (/, /login, /account/…, /admin and /files) gets
 // index.html and React Router takes over, showing its own "Not found" for
 // unknown pages; /ui/ serves the built assets.
 package web
@@ -127,9 +127,10 @@ func Register(r *router.Router[*core.RequestEvent]) {
 		}
 	}
 	page := serve(http.StatusOK)
-	// The home page is the user's overview. Only GET (and HEAD): other
+	// The home page introduces Nexus. Only GET (and HEAD): other
 	// methods on / stay 404, as DAV clients probing the root expect.
 	r.GET("/{$}", page)
+	r.GET("/login", page)
 	r.GET("/account/{path...}", page)
 	// /account itself isn't a page. Without this route Go's router would
 	// redirect it to /account/; instead it gets the app's "Not found".

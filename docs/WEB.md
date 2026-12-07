@@ -35,6 +35,8 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
 
 ## 3. Dashboards
 
+- **Landing page:** `/` is public and looks the same signed in or out. It
+  links to both dashboards.
 - **User:** Files is the home page. The header has no tabs: it shows where
   you are (the folder path on Files, else the page's name), and every other
   page sits in the account menu: the addresses to type

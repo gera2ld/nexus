@@ -115,7 +115,7 @@ empty.
 1. Admin UI → `users` → New record: email and account password. There is
    no public sign-up. Tick `calendars_enabled` and `contacts_enabled` for
    users who sync calendars and contacts; both are off by default.
-2. Each user signs in at `https://dav.example.com/` and creates an
+2. Each user signs in at `https://dav.example.com/login` and creates an
    App Password per device.
 3. Calendar and contacts apps: server `https://dav.example.com/`, the
    email, an App Password. Discovery finds the rest.

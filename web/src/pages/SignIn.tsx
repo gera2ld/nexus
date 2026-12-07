@@ -31,9 +31,7 @@ export function SignIn() {
         <CardHeader>
           <CardTitle className="text-xl">{realm === "users" ? "Sign in to Nexus" : "Nexus admin"}</CardTitle>
           <CardDescription>
-            {realm === "users"
-              ? "Use your account password here. Calendar, contacts and file apps use App Passwords instead."
-              : "Sign in as a superuser, the same account as the PocketBase admin UI."}
+            {realm === "users" ? "Use your account password here." : "Sign in as a superuser, the same account as the PocketBase admin UI."}
           </CardDescription>
         </CardHeader>
         <CardContent>
