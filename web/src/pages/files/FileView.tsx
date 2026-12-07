@@ -5,7 +5,7 @@ import { useBlocker, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { DavError, parentOf, rawPath, rawURL, readBlob, readText, stat, writeText, type Entry } from "@/api/dav";
 import { Confirm } from "@/components/Confirm";
-import { HeaderCrumbs, Loading } from "@/components/Layout";
+import { HeaderCrumbs } from "@/components/Layout";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { ViewerLoading } from "@/components/ViewerLoading";
 import { t } from "@/i18n";
 import { formatSize, formatTime } from "@/lib/format";
 import { EntryMenu } from "./actions";
@@ -38,15 +39,13 @@ export function FileView({ path }: { path: string }) {
         <HeaderCrumbs>
           <Crumbs path={path} />
         </HeaderCrumbs>
-        <div>
-          {st.error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {st.error.message}
-            </p>
-          ) : (
-            <Loading />
-          )}
-        </div>
+        {st.error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {st.error.message}
+          </p>
+        ) : (
+          <ViewerLoading />
+        )}
       </>
     );
   }
@@ -121,13 +120,15 @@ function LargeTable({ entry: e }: { entry: Entry }) {
       <p className="mb-3 text-sm text-muted-foreground">{t.file.tableOnly}</p>
       <div className="min-h-80 flex-1 overflow-hidden rounded-lg border">
         {q.data ? (
-          <Suspense fallback={<Loading />}>
+          <Suspense fallback={<ViewerLoading />}>
             <TableView data={q.data} name={e.name} />
           </Suspense>
+        ) : q.error ? (
+          <p role="alert" className="p-4 text-sm text-destructive">
+            {q.error.message}
+          </p>
         ) : (
-          <div className="p-4">
-            <Loading error={q.error} />
-          </div>
+          <ViewerLoading />
         )}
       </div>
     </>
@@ -190,7 +191,7 @@ function TextFile({ entry: e, sniff, preview }: { entry: Entry; sniff: boolean; 
             {q.error.message}
           </p>
         ) : (
-          <Loading />
+          <ViewerLoading />
         )}
       </>
     );
@@ -302,13 +303,13 @@ function TextEditor(props: {
       {props.tooBig && <p className="mb-3 text-sm text-muted-foreground">{t.file.overLimit(formatSize(EDIT_LIMIT))}</p>}
       <div className="min-h-80 flex-1 overflow-hidden rounded-lg border">
         {previewing && (
-          <Suspense fallback={<Loading />}>
+          <Suspense fallback={<ViewerLoading />}>
             <Preview kind={props.preview!} text={shown} base={rawURL(e.path)} title={e.name} />
           </Suspense>
         )}
         {editorOpened && (
           <div className={previewing ? "hidden" : "h-full"}>
-            <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">{t.file.loadingEditor}</p>}>
+            <Suspense fallback={<ViewerLoading text={t.file.loadingEditor} />}>
               <Editor
                 name={e.name}
                 value={saved}

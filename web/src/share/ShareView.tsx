@@ -1,6 +1,7 @@
 import { Code, Download, ExternalLink, Eye, File } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ViewerLoading } from "@/components/ViewerLoading";
 import { viewerText as v } from "@/i18n/viewer";
 import { formatSize, formatTime } from "@/lib/format";
 import { kindOf, looksBinary, OPEN_LIMIT, SNIFF_BYTES, type Kind } from "@/pages/files/kinds";
@@ -8,9 +9,6 @@ import { kindOf, looksBinary, OPEN_LIMIT, SNIFF_BYTES, type Kind } from "@/pages
 const Editor = lazy(() => import("@/pages/files/Editor"));
 const Preview = lazy(() => import("@/pages/files/Preview"));
 const TableView = lazy(() => import("@/pages/files/Preview").then((m) => ({ default: m.TableView })));
-
-// Not the app's Loading: that module pulls in the dashboard's sign-in.
-const Loading = () => <p className="text-sm text-muted-foreground">{v.loading}</p>;
 
 type Info = { name: string; type: string; size?: number; modified?: Date; kind: Kind };
 type Text = { ok: true; text: string } | { ok: false; why: string };
@@ -120,7 +118,7 @@ export function ShareView() {
             {error}
           </p>
         ) : !info ? (
-          <Loading />
+          <ViewerLoading />
         ) : (
           <Body info={info} source={!!source} onSource={setSource} />
         )}
@@ -186,10 +184,10 @@ function LargeTable() {
         {error}
       </p>
     );
-  if (!data) return <Loading />;
+  if (!data) return <ViewerLoading />;
   return (
     <div className="min-h-80 flex-1 overflow-hidden">
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<ViewerLoading />}>
         <TableView data={data} name={name} />
       </Suspense>
     </div>
@@ -207,7 +205,7 @@ function TextBody({ info, source, onSource }: { info: Info } & Swap) {
     if (preview && text?.ok) onSource(false);
   }, [preview, text, onSource]);
 
-  if (!text) return <Loading />;
+  if (!text) return <ViewerLoading />;
   if (!text.ok)
     return (
       <div className="m-4 grid place-items-center gap-2 rounded-lg border border-dashed p-12 text-center text-sm text-muted-foreground">
@@ -218,7 +216,7 @@ function TextBody({ info, source, onSource }: { info: Info } & Swap) {
     );
   return (
     <div className="min-h-80 flex-1 overflow-hidden">
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<ViewerLoading />}>
         {preview && !source ? (
           <Preview kind={preview} text={text.text} base={new URL(raw, location.href).href} title={name} />
         ) : (
