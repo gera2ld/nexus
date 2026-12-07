@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { type Account } from "@/api/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,6 +53,8 @@ export function Layout({ nav, admin }: { nav: NavItem[]; admin?: NavItem[] }) {
           </Link>
           <div className="-ml-3 flex min-w-0 flex-1 items-center gap-2">
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+            {/* Only for admins: anyone else gets "Not found" there. */}
+            {admin && /^\/admin(\/|$)/.test(pathname) && <Badge>{t.nav.admin}</Badge>}
             <div ref={setSlot} className="flex min-w-0 flex-1 items-center gap-1 text-sm" />
           </div>
           {account && <AccountMenu account={account} items={nav} admin={admin} onSignOut={signOut} />}
