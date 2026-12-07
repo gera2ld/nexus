@@ -1,7 +1,7 @@
 # Nexus — Web app
 
-The web app has a user dashboard, an admin dashboard, a file browser and
-share links (§5). Calendars and contacts are
+The web app has a dashboard (with extra pages for admins), a file browser
+and share links (§5). Calendars and contacts are
 still read and edited in client apps; the dashboard only manages them.
 
 Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
@@ -22,9 +22,12 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
 
 ## 2. Signing in
 
-- Users sign in with their email and account password; admins sign in as
-  PocketBase superusers at `/admin`. Each page load knows which from its
-  URL. The account password still never works for DAV.
+- Everyone signs in with their email and account password, which still
+  never works for DAV.
+- Admins are users with `is_admin`, so one account does both jobs. Only a
+  superuser can set it: the users update rule must refuse every field that
+  grants something. PocketBase superusers sign in to its own admin UI only;
+  their tokens don't work on the Nexus API.
 - The token lives in `sessionStorage` and goes as `Bearer` to `/api/*` and
   `/dav/files/*`. Browsers never send that header on their own, so it opens
   no CSRF hole.
@@ -34,10 +37,10 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
 - PocketBase can't revoke a single token; changing the account password
   invalidates all of them.
 
-## 3. Dashboards
+## 3. Dashboard
 
 - **Landing page:** `/` is public and looks the same signed in or out. It
-  links to both dashboards.
+  links to the dashboard.
 - **User:** Files is the home page. The header has no tabs: it shows where
   you are (the folder path on Files, else the page's name), and every other
   page sits in the account menu: the addresses to type
@@ -51,7 +54,8 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
   name is the only profile field users edit. Browsers hash only on secure
   pages, so plain-HTTP setups show initials; the CSP allows Libravatar's
   image host, and images go without a referrer.
-- **Admin:** storage accounts and mounts. Account forms come from rclone's
+- **Admin:** storage accounts and mounts, in their own group of the account
+  menu. Other users see neither the menu items nor the pages. Account forms come from rclone's
   own option list, with sensitive options as write-only fields; "Browse"
   lists the account to test the connection and doubles as the mount's path
   picker. Users, logs and backups stay in the PocketBase admin UI.

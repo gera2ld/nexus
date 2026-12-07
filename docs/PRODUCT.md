@@ -111,7 +111,7 @@ Full design: [WEB.md](WEB.md).
 - **User dashboard** (replaces `/account`): App Passwords with editable
   name, scopes and paths; calendars and address books (create, rename,
   recolour, delete); the user's share links.
-- **Admin dashboard:** storage accounts with proper forms for local disk
+- **Admin pages,** on the same dashboard: storage accounts with proper forms for local disk
   and S3 and a connection test; mounts per user. Users, logs and backups
   stay in the PocketBase admin UI.
 - **Files page** at `/files/…`, mirroring the raw `/dav/files/…` paths: a

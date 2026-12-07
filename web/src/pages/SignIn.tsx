@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { realm } from "@/api/client";
 import { LanguageMenu } from "@/components/LanguageMenu";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,8 +30,8 @@ export function SignIn() {
     <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-xl">{realm === "users" ? t.signIn.title : t.nav.admin}</CardTitle>
-          <CardDescription>{realm === "users" ? t.signIn.text : t.signIn.adminText}</CardDescription>
+          <CardTitle className="text-xl">{t.signIn.title}</CardTitle>
+          <CardDescription>{t.signIn.text}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={submit} className="grid gap-4">

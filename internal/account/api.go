@@ -61,13 +61,12 @@ type handlers struct {
 func NewAPI(app core.App, st *store.Store, mgr *storage.Manager) (huma.API, *http.ServeMux) {
 	mux := http.NewServeMux()
 	cfg := huma.DefaultConfig("Nexus API", "1")
-	cfg.Info.Description = "The dashboards' API. Sign in with PocketBase (users " +
-		"auth-with-password, or _superusers for /admin) and send the token as a Bearer header."
+	cfg.Info.Description = "The dashboard's API. Sign in with PocketBase (users " +
+		"auth-with-password) and send the token as a Bearer header; /admin needs a user with is_admin."
 	cfg.DocsPath = "" // no docs UI: it would load scripts from a CDN
 	cfg.Servers = []*huma.Server{{URL: Prefix}}
 	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
-		"bearer":    {Type: "http", Scheme: "bearer", Description: "PocketBase user token"},
-		"superuser": {Type: "http", Scheme: "bearer", Description: "PocketBase superuser token"},
+		"bearer": {Type: "http", Scheme: "bearer", Description: "PocketBase user token"},
 	}
 	cfg.Security = []map[string][]string{{"bearer": {}}}
 	api := humago.NewWithPrefix(mux, Prefix, cfg)
@@ -88,13 +87,22 @@ func Register(r *router.Router[*core.RequestEvent], app core.App, st *store.Stor
 		mux.ServeHTTP(e.Response, e.Request.WithContext(ctx))
 		return nil
 	}
-	// The OpenAPI document is public; /admin needs a superuser and
-	// everything else a user. Neither token works on the other's routes.
+	// The OpenAPI document is public; everything else needs a user, and
+	// /admin one who is an admin. Superuser tokens work on neither.
 	r.GET(Prefix+"/openapi.json", serve)
 	r.GET(Prefix+"/openapi.yaml", serve)
 	r.GET(Prefix+"/schemas/{path...}", serve)
-	r.Any(Prefix+"/admin/{path...}", serve).Bind(apis.RequireSuperuserAuth())
+	r.Any(Prefix+"/admin/{path...}", serve).Bind(apis.RequireAuth(schema.Users)).BindFunc(requireAdmin)
 	r.Any(Prefix+"/{path...}", serve).Bind(apis.RequireAuth(schema.Users))
+}
+
+// requireAdmin refuses users who aren't admins. PocketBase loads the user
+// on every request, so taking is_admin away works at once.
+func requireAdmin(e *core.RequestEvent) error {
+	if !e.Auth.GetBool("is_admin") {
+		return e.ForbiddenError("Only admins can do this.", nil)
+	}
+	return e.Next()
 }
 
 // ---- the signed-in user ----

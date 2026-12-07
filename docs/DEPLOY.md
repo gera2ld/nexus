@@ -78,7 +78,8 @@ networks:
 Named volumes start out owned by the container user. With bind mounts
 instead, make the host folders writable by uid 65532.
 
-Create the first admin (superuser) account:
+Create the superuser account, which signs in to the PocketBase admin UI
+only:
 
 ```bash
 docker compose exec nexus /nexus superuser upsert you@example.com 'a long password'
@@ -114,12 +115,13 @@ empty.
 
 1. Admin UI → `users` → New record: email and account password. There is
    no public sign-up. Tick `calendars_enabled` and `contacts_enabled` for
-   users who sync calendars and contacts; both are off by default.
+   users who sync calendars and contacts; both are off by default. Tick
+   `is_admin` for yourself, to manage storage and mounts.
 2. Each user signs in at `https://dav.example.com/login` and creates an
    App Password per device.
 3. Calendar and contacts apps: server `https://dav.example.com/`, the
    email, an App Password. Discovery finds the rest.
-4. Files: sign in at `https://dav.example.com/admin` as the superuser.
+4. Files: open `https://dav.example.com/admin`, signed in as an admin.
    Storage → New storage account (local disk; S3 with its provider,
    region, endpoint and keys; or a WebDAV server with its URL, vendor,
    user and password); Browse checks that it connects. Then Mounts →

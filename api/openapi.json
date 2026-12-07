@@ -1055,16 +1055,11 @@
         "description": "PocketBase user token",
         "scheme": "bearer",
         "type": "http"
-      },
-      "superuser": {
-        "description": "PocketBase superuser token",
-        "scheme": "bearer",
-        "type": "http"
       }
     }
   },
   "info": {
-    "description": "The dashboards' API. Sign in with PocketBase (users auth-with-password, or _superusers for /admin) and send the token as a Bearer header.",
+    "description": "The dashboard's API. Sign in with PocketBase (users auth-with-password) and send the token as a Bearer header; /admin needs a user with is_admin.",
     "title": "Nexus API",
     "version": "1"
   },
@@ -1294,11 +1289,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "superuser": []
-          }
-        ],
         "summary": "List every user's mounts, by user and name",
         "tags": [
           "admin"
@@ -1338,11 +1328,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "superuser": []
-          }
-        ],
         "summary": "Give a user a mount",
         "tags": [
           "admin"
@@ -1377,11 +1362,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "superuser": []
-          }
-        ],
         "summary": "Remove a mount; the files themselves are not touched",
         "tags": [
           "admin"
@@ -1431,11 +1411,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "superuser": []
-          }
-        ],
         "summary": "Change a mount; its user stays the same",
         "tags": [
           "admin"
@@ -1470,11 +1445,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "superuser": []
-          }
-        ],
         "summary": "List storage accounts by name",
         "tags": [
           "admin"
@@ -1514,11 +1484,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "superuser": []
-          }
-        ],
         "summary": "Create a storage account",
         "tags": [
           "admin"
@@ -1553,11 +1518,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "superuser": []
-          }
-        ],
         "summary": "Delete a storage account that no mount uses",
         "tags": [
           "admin"
@@ -1597,11 +1557,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "superuser": []
-          }
-        ],
         "summary": "Get one storage account",
         "tags": [
           "admin"
@@ -1651,11 +1606,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "superuser": []
-          }
-        ],
         "summary": "Rename a storage account or change its options and secrets",
         "tags": [
           "admin"
@@ -1707,11 +1657,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "superuser": []
-          }
-        ],
         "summary": "List a folder of a storage account; tests the connection and picks remote paths",
         "tags": [
           "admin"
@@ -1761,11 +1706,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "superuser": []
-          }
-        ],
         "summary": "The options a storage type takes, from rclone",
         "tags": [
           "admin"
@@ -1800,11 +1740,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "superuser": []
-          }
-        ],
         "summary": "List users by email",
         "tags": [
           "admin"

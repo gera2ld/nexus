@@ -47,7 +47,7 @@ export const ja: Messages = {
   storageTypes: { local: "ローカルディスク", s3: "S3", webdav: "WebDAV" },
 
   nav: {
-    admin: "Nexus 管理",
+    admin: "管理",
     pocketbase: "ユーザー、ログ、バックアップ",
     account: (email) => `アカウント: ${email}`,
     signOut: "サインアウト",
@@ -57,7 +57,6 @@ export const ja: Messages = {
 
   landing: {
     dashboard: "ダッシュボード",
-    admin: "管理",
     title: "カレンダーも連絡先もファイルも、自分のサーバーに",
     text: "Nexus は、すべてを 1 か所にまとめ、いつものアプリと同期します。",
     open: "ダッシュボードを開く",
@@ -75,7 +74,6 @@ export const ja: Messages = {
   signIn: {
     title: "Nexus にサインイン",
     text: "アカウントのパスワードを入力してください。",
-    adminText: "スーパーユーザー（PocketBase 管理画面と同じアカウント）でサインインしてください。",
     email: "メールアドレス",
     submit: "サインイン",
     busy: "サインイン中…",

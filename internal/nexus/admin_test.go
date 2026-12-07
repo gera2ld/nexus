@@ -14,15 +14,13 @@ import (
 
 const adminTestKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=" // 32 bytes
 
-// newAdminServer is a server with an encryption key and a superuser; it
-// returns the superuser's token.
+// newAdminServer is a server with an encryption key and an admin; it
+// returns the admin's token.
 func newAdminServer(t *testing.T) (*server, string) {
 	t.Setenv(storage.KeyEnv, adminTestKey)
 	s := newServer(t)
-	tok, err := mustSuperuser(t, s.app).NewAuthToken()
-	if err != nil {
-		t.Fatal(err)
-	}
+	u, tok := s.user("admin@example.com")
+	setService(t, s.app, u, "is_admin", true)
 	return s, tok
 }
 
@@ -32,20 +30,44 @@ func (s *server) admin(tok string) func(method, path string, body any) resp {
 	}
 }
 
-func TestAdminNeedsSuperuser(t *testing.T) {
-	s, suTok := newAdminServer(t)
-	_, userTok := s.user("ada@example.com")
-	if r := s.do("GET", "/api/nexus/admin/storage-accounts", nil, nil); r.code != http.StatusUnauthorized {
-		t.Errorf("no token: %d, want 401", r.code)
+func TestAdminNeedsAdmin(t *testing.T) {
+	s, _ := newAdminServer(t)
+	u, tok := s.user("ada@example.com")
+	suTok, err := mustSuperuser(t, s.app).NewAuthToken()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if r := s.do("GET", "/api/nexus/admin/storage-accounts", nil, bearer(userTok)); r.code != http.StatusForbidden {
-		t.Errorf("user token: %d, want 403", r.code)
+	get := func(setup func(*http.Request)) int {
+		return s.do("GET", "/api/nexus/admin/storage-accounts", nil, setup).code
 	}
-	if r := s.do("GET", "/api/nexus/admin/storage-accounts", nil, bearer(suTok)); r.code != http.StatusOK {
-		t.Errorf("superuser token: %d %s", r.code, r.body)
+	if got := get(nil); got != http.StatusUnauthorized {
+		t.Errorf("no token: %d, want 401", got)
 	}
-	if r := s.do("GET", "/api/nexus/me", nil, bearer(suTok)); r.code != http.StatusForbidden {
-		t.Errorf("superuser on the user API: %d, want 403", r.code)
+	if got := get(bearer(tok)); got != http.StatusForbidden {
+		t.Errorf("user: %d, want 403", got)
+	}
+	if got := get(bearer(suTok)); got != http.StatusForbidden {
+		t.Errorf("superuser: %d, want 403", got)
+	}
+
+	// Users can't make themselves admins …
+	path := "/api/collections/users/records/" + u.Id
+	for _, body := range []map[string]any{{"is_admin": true}, {"name": "Ada", "is_admin": true}} {
+		if r := s.do("PATCH", path, body, bearer(tok)); r.code < 400 {
+			t.Errorf("user PATCH %v: %d, want refused", body, r.code)
+		}
+	}
+	if mustUser(t, s.app, u.Id).GetBool("is_admin") {
+		t.Fatal("the user made themself an admin")
+	}
+	// … a change by a superuser works on the next request, both ways.
+	setService(t, s.app, u, "is_admin", true)
+	if got := get(bearer(tok)); got != http.StatusOK {
+		t.Errorf("admin: %d, want 200", got)
+	}
+	setService(t, s.app, u, "is_admin", false)
+	if got := get(bearer(tok)); got != http.StatusForbidden {
+		t.Errorf("no longer admin: %d, want 403", got)
 	}
 }
 

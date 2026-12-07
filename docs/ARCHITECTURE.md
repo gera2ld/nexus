@@ -136,7 +136,8 @@ A default calendar and address book are created with each user.
   address comes from `RealIP()`, so behind a proxy PocketBase's trusted-proxy
   setting must be set, or every client shares the proxy's address.
 - **The dashboard API** (`internal/account`) takes a PocketBase user token
-  only. `app_passwords` stays superuser-only, so hashes never leave the
+  only, and its `/admin` routes also need the user to be an admin.
+  `app_passwords` stays superuser-only, so hashes never leave the
   server.
 
 ## 7. File storage
@@ -169,7 +170,7 @@ A default calendar and address book are created with each user.
   `rclone serve webdav` over a private network. Use vendor `rclone`: it
   streams uploads and keeps modification times. No hashes, so ETags are
   modification time plus size.
-- **Storage accounts** are superuser-only. Plain options are visible;
+- **Storage accounts** are admin-only. Plain options are visible;
   options rclone marks sensitive go in a write-only input that a hook
   encrypts with AES-256-GCM under `NEXUS_ENC_KEY`. Sensitive options are
   refused in the plain field, and `*_command` options are refused outright

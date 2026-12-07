@@ -13,8 +13,8 @@ them.
   them on their dashboard.
 - **Files page** at `/files`: browse, upload, rename, move, copy and delete,
   previews, and a code editor for text files.
-- **Admin dashboard** at `/admin` for storage accounts (local disk, S3, WebDAV)
-  and mounts; users, logs and backups in [PocketBase](https://pocketbase.io)'s
+- **Admin pages** on the same dashboard, for admins only: storage accounts
+  (local disk, S3, WebDAV) and mounts; users, logs and backups in [PocketBase](https://pocketbase.io)'s
   admin UI.
 
 ## Get started
@@ -23,8 +23,8 @@ them.
    [docs/DEPLOY.md](docs/DEPLOY.md) covers the image, the encryption key,
    Caddy, backups and logs.
 2. In the admin UI at `https://dav.example.com/_/`, create a user. There is
-   no public sign-up.
-3. For files, add storage and give the user a mount at
+   no public sign-up. Tick `is_admin` on your own.
+3. For files, sign in as that user, then add storage and mounts at
    `https://dav.example.com/admin`.
 4. The user signs in at `https://dav.example.com/login` and creates an
    App Password for each device.

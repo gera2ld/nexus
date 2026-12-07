@@ -59,7 +59,7 @@ export const en = {
   storageTypes: { local: "Local disk", s3: "S3", webdav: "WebDAV" },
 
   nav: {
-    admin: "Nexus admin",
+    admin: "Admin",
     pocketbase: "Users, logs and backups",
     account: (email: string) => `Account: ${email}`,
     signOut: "Sign out",
@@ -69,7 +69,6 @@ export const en = {
 
   landing: {
     dashboard: "Dashboard",
-    admin: "Admin",
     title: "Your calendars, contacts and files, on your own server",
     text: "Nexus keeps them in one place and syncs them with the apps you already use.",
     open: "Open dashboard",
@@ -87,7 +86,6 @@ export const en = {
   signIn: {
     title: "Sign in to Nexus",
     text: "Use your account password here.",
-    adminText: "Sign in as a superuser, the same account as the PocketBase admin UI.",
     email: "Email",
     submit: "Sign in",
     busy: "Signing in…",

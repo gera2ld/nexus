@@ -15,14 +15,7 @@ export type Listing = components["schemas"]["Listing"];
 export type Share = components["schemas"]["Share"];
 type Problem = components["schemas"]["ErrorModel"];
 
-/**
- * Which PocketBase auth collection this page signs in to: /admin is for
- * superusers, everything else (/, /login, /account and /files) for users. The
- * two never share a token, and moving between them is a full page load.
- */
-export const realm: "users" | "_superusers" = location.pathname.startsWith("/admin") ? "_superusers" : "users";
-
-const TOKEN_KEY = `nexus.token.${realm}`;
+const TOKEN_KEY = "nexus.token";
 
 // The PocketBase token lives in sessionStorage: one sign-in per tab, gone
 // when the tab closes.
@@ -83,8 +76,8 @@ export async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; respo
 
 // ---- PocketBase auth (not part of the Nexus API) ----
 
-/** The signed-in PocketBase account; superusers have no name. */
-export type Account = { id: string; collectionId: string; email: string; name?: string };
+/** The signed-in PocketBase user. is_admin only decides what shows; the server checks it on every admin request. */
+export type Account = { id: string; collectionId: string; email: string; name?: string; is_admin?: boolean };
 
 type AuthResponse = { token: string; record: Account };
 
@@ -116,7 +109,7 @@ export async function saveName(id: string, name: string): Promise<Account> {
 }
 
 async function pb(path: string, init: RequestInit): Promise<AuthResponse> {
-  const r = await fetch(`/api/collections/${realm}/${path}`, {
+  const r = await fetch(`/api/collections/users/${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", ...init.headers },
   });

@@ -46,7 +46,7 @@ export const zh: Messages = {
   storageTypes: { local: "本地磁盘", s3: "S3", webdav: "WebDAV" },
 
   nav: {
-    admin: "Nexus 管理",
+    admin: "管理",
     pocketbase: "用户、日志和备份",
     account: (email) => `账户：${email}`,
     signOut: "退出登录",
@@ -56,7 +56,6 @@ export const zh: Messages = {
 
   landing: {
     dashboard: "控制台",
-    admin: "管理",
     title: "日历、联系人和文件，都在自己的服务器上",
     text: "Nexus 把它们集中存放，并与你常用的应用同步。",
     open: "打开控制台",
@@ -74,7 +73,6 @@ export const zh: Messages = {
   signIn: {
     title: "登录 Nexus",
     text: "请使用你的账户密码。",
-    adminText: "请以超级用户身份登录，与 PocketBase 管理界面使用同一账户。",
     email: "邮箱",
     submit: "登录",
     busy: "登录中…",

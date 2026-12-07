@@ -1,9 +1,8 @@
-import { ChevronRight, LogOut, Settings, type LucideIcon } from "lucide-react";
+import { ChevronRight, ExternalLink, LogOut, Settings, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { type Account } from "@/api/client";
-import { LanguageSection } from "@/components/LanguageMenu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -19,8 +18,8 @@ import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
-/** A header tab; with menu, it goes in the account menu instead, with its count (if any) beside it. */
-export type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean; menu?: boolean; count?: number };
+/** A page in the account menu, with its count (if any) beside it. */
+export type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean; count?: number };
 
 /** Where the page shows where it is: the header, beside the title. */
 const CrumbSlot = createContext<HTMLElement | null>(null);
@@ -34,64 +33,28 @@ export function HeaderCrumbs({ children }: { children: React.ReactNode }) {
   return slot ? createPortal(children, slot) : null;
 }
 
-const tabClass = (active: boolean) =>
-  cn(
-    "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-    active && "bg-accent font-medium text-accent-foreground",
-  );
-
-export function Layout({
-  title,
-  home,
-  nav,
-  extra,
-  settings,
-}: {
-  title: string;
-  /** Where the title links to. */
-  home: string;
-  nav: NavItem[];
-  extra?: React.ReactNode;
-  /** The settings page, linked from the account menu. */
-  settings?: string;
-}) {
+/** The dashboard: admin holds the pages only admins get. */
+export function Layout({ nav, admin }: { nav: NavItem[]; admin?: NavItem[] }) {
   const { signOut, account } = useAuth();
   const { pathname } = useLocation();
   // The Files page fills the window: its tree and content scroll on their own.
   const fill = pathname.startsWith("/files");
-  const tabs = nav.filter((n) => !n.menu);
-  const menu = nav.filter((n) => n.menu);
   const width = fill ? "" : "max-w-5xl";
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <div className={fill ? "flex h-svh flex-col" : "min-h-svh"}>
       <header className="shrink-0 border-b">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 max-md:gap-x-4">
-          <Link to={home} className="flex shrink-0 items-center gap-2 font-semibold">
+          <Link to="/files" className="flex shrink-0 items-center gap-2 font-semibold">
             <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-6" />
             {/* Phones leave the room to the breadcrumbs. */}
-            <span className={cn(tabs.length === 0 && "max-md:sr-only")}>{title}</span>
+            <span className="max-md:sr-only">Nexus</span>
           </Link>
-          {tabs.length > 0 ? (
-            // On small screens the tabs get their own row, which scrolls sideways instead of wrapping.
-            <nav className="order-last -mx-4 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto px-4 [scrollbar-width:none] md:order-none md:mx-0 md:w-auto md:px-0">
-              {tabs.map(({ to, label, icon: Icon, end }) => (
-                <NavLink key={to} to={to} end={end} className={({ isActive }) => tabClass(isActive)}>
-                  <Icon className="size-4" />
-                  {label}
-                </NavLink>
-              ))}
-            </nav>
-          ) : (
-            <div className="-ml-3 flex min-w-0 flex-1 items-center gap-2">
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-              <div ref={setSlot} className="flex min-w-0 flex-1 items-center gap-1 text-sm" />
-            </div>
-          )}
-          <div className="ml-auto flex items-center gap-3 text-sm text-muted-foreground">
-            {extra}
-            {account && <AccountMenu account={account} items={menu} settings={settings} onSignOut={signOut} />}
+          <div className="-ml-3 flex min-w-0 flex-1 items-center gap-2">
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+            <div ref={setSlot} className="flex min-w-0 flex-1 items-center gap-1 text-sm" />
           </div>
+          {account && <AccountMenu account={account} items={nav} admin={admin} onSignOut={signOut} />}
         </div>
       </header>
       <main className={cn("mx-auto w-full px-4", fill ? "flex min-h-0 flex-1 flex-col py-4" : "py-6", width)}>
@@ -123,12 +86,12 @@ function initials(a: Account) {
 function AccountMenu({
   account,
   items,
-  settings,
+  admin,
   onSignOut,
 }: {
   account: Account;
   items: NavItem[];
-  settings?: string;
+  admin?: NavItem[];
   onSignOut: () => void;
 }) {
   return (
@@ -145,37 +108,47 @@ function AccountMenu({
           <div className="text-sm break-all text-muted-foreground">{account.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {items.length > 0 && (
+        <DropdownMenuGroup>
+          <MenuLinks items={items} />
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        {admin && (
           <>
             <DropdownMenuGroup>
-              {items.map(({ to, label, icon: Icon, end, count }) => (
-                <DropdownMenuItem key={to} asChild>
-                  <NavLink to={to} end={end} className={({ isActive }) => cn(isActive && "bg-accent/60 font-medium")}>
-                    <Icon /> {label}
-                    {!!count && <span className="ml-auto text-xs text-muted-foreground tabular-nums">{count}</span>}
-                  </NavLink>
-                </DropdownMenuItem>
-              ))}
+              <DropdownMenuLabel className="text-xs text-muted-foreground">{t.nav.admin}</DropdownMenuLabel>
+              <MenuLinks items={admin} />
+              {/* These stay in PocketBase's own admin UI, which has its own sign-in. */}
+              <DropdownMenuItem asChild>
+                <a href="/_/" target="_blank" rel="noreferrer">
+                  <ExternalLink /> {t.nav.pocketbase}
+                </a>
+              </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
           </>
         )}
-        {settings ? (
-          <DropdownMenuItem asChild>
-            <Link to={settings}>
-              <Settings /> {t.settings}
-            </Link>
-          </DropdownMenuItem>
-        ) : (
-          // With no settings page, the language is chosen here.
-          <LanguageSection />
-        )}
+        <DropdownMenuItem asChild>
+          <Link to="/account/settings">
+            <Settings /> {t.settings}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={onSignOut}>
           <LogOut /> {t.nav.signOut}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+function MenuLinks({ items }: { items: NavItem[] }) {
+  return items.map(({ to, label, icon: Icon, end, count }) => (
+    <DropdownMenuItem key={to} asChild>
+      <NavLink to={to} end={end} className={({ isActive }) => cn(isActive && "bg-accent/60 font-medium")}>
+        <Icon /> {label}
+        {!!count && <span className="ml-auto text-xs text-muted-foreground tabular-nums">{count}</span>}
+      </NavLink>
+    </DropdownMenuItem>
+  ));
 }
 
 /** A titled section of a page, with optional actions on the right. */

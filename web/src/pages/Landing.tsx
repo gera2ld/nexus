@@ -53,10 +53,6 @@ export function Landing() {
           <Button asChild variant="ghost" size="sm">
             <Link to="/files">{t.landing.dashboard}</Link>
           </Button>
-          <Button asChild variant="ghost" size="sm">
-            {/* A page load: /admin is a separate sign-in. */}
-            <a href="/admin">{t.landing.admin}</a>
-          </Button>
         </nav>
       </header>
       <main className="mx-auto max-w-5xl px-4 pb-20">

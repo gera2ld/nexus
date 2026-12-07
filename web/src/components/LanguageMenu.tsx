@@ -1,10 +1,8 @@
-import { ChevronDown, Languages } from "lucide-react";
-import { useState } from "react";
+import { Languages } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
@@ -24,30 +22,6 @@ function LanguageItems() {
         </DropdownMenuRadioItem>
       ))}
     </DropdownMenuRadioGroup>
-  );
-}
-
-/**
- * One row of another menu, showing the language, which opens the list below
- * it. Not a submenu: on phones there's no room for one beside the menu.
- */
-export function LanguageSection() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <DropdownMenuItem
-        aria-expanded={open}
-        onSelect={(e) => {
-          e.preventDefault(); // keeps the menu open
-          setOpen(!open);
-        }}
-      >
-        <Languages /> {t.language}
-        <span className="ml-auto text-xs text-muted-foreground">{languages[lang].name}</span>
-        <ChevronDown className={cn("transition-transform", open && "rotate-180")} />
-      </DropdownMenuItem>
-      {open && <LanguageItems />}
-    </>
   );
 }
 

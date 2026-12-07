@@ -1,6 +1,6 @@
 // Package admin is the admin dashboard's API under /api/nexus/admin:
-// storage accounts, mounts and the users they belong to. It needs a
-// PocketBase superuser token (the routes are guarded in internal/account).
+// storage accounts, mounts and the users they belong to. It needs
+// a user with is_admin (the routes are guarded in internal/account).
 // Saves go through the same record hooks as the PocketBase admin UI, so
 // option checks and secret encryption live in one place (internal/storage).
 package admin
@@ -21,9 +21,6 @@ import (
 	"nexus/internal/schema"
 	"nexus/internal/storage"
 )
-
-// Security is the OpenAPI security requirement of every admin operation.
-var Security = []map[string][]string{{"superuser": {}}}
 
 type handlers struct {
 	app core.App
@@ -46,7 +43,7 @@ func Register(api huma.API, app core.App, mgr *storage.Manager) {
 func op(id, method, path, summary string) huma.Operation {
 	return huma.Operation{
 		OperationID: id, Method: method, Path: "/admin" + path, Summary: summary,
-		Tags: []string{"admin"}, Security: Security,
+		Tags: []string{"admin"},
 	}
 }
 

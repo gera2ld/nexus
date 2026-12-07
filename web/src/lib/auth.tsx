@@ -1,14 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, realm, refresh, setUnauthorizedHandler, signIn as pbSignIn, token, type Account } from "@/api/client";
+import { api, refresh, setUnauthorizedHandler, signIn as pbSignIn, token, type Account } from "@/api/client";
 
 /**
  * Sets (or clears) the cookie that lets raw file links open in a new tab
- * (docs/WEB.md). Users only; failures just mean raw links ask for a
- * password, so they're ignored.
+ * (docs/WEB.md). Failures just mean raw links ask for a password, so
+ * they're ignored.
  */
 function syncSession(on: boolean) {
-  if (realm !== "users") return Promise.resolve();
   // The token is read now: signing out clears it straight after.
   const headers = { Authorization: `Bearer ${token.get()}` };
   return (on ? api.POST("/session", { headers }) : api.DELETE("/session", { headers })).then(
