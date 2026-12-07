@@ -56,6 +56,16 @@ func Setup(app core.App) error {
 	st := store.New(app)
 	limiter := auth.NewLimiter(MaxFailedSignIns, FailedSignInWindow)
 
+	// PocketBase turns login alert emails on for every new auth collection.
+	// _superusers isn't in the snapshot, so turn them off as it is created;
+	// turning them back on in the admin UI then sticks.
+	app.OnCollectionCreate().BindFunc(func(e *core.CollectionEvent) error {
+		if e.Collection.IsAuth() {
+			e.Collection.AuthAlert.Enabled = false
+		}
+		return e.Next()
+	})
+
 	app.OnBootstrap().BindFunc(func(e *core.BootstrapEvent) error {
 		if err := e.Next(); err != nil {
 			return err
