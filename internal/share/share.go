@@ -117,7 +117,7 @@ func (s *Server) serve(e *core.RequestEvent) {
 	sh, err := s.app.FindFirstRecordByData(schema.Shares, "token", token)
 	if err != nil || s.expired(sh) {
 		// Unknown, expired and deleted links look the same.
-		http.NotFound(w, r)
+		missing(w, r)
 		return
 	}
 	// The admin's request log shows which link served what.
@@ -143,10 +143,10 @@ func (s *Server) serve(e *core.RequestEvent) {
 	mt, err := s.mount(r, sh)
 	if err != nil {
 		if errors.Is(err, storage.ErrNoMount) {
-			http.NotFound(w, r)
+			missing(w, r)
 		} else {
 			s.app.Logger().Error("share: open mount", "share", sh.Id, "error", err)
-			http.Error(w, "the storage for this link is unavailable", http.StatusBadGateway)
+			http.Error(w, textsFor(r).NoStorage, http.StatusBadGateway)
 		}
 		return
 	}
@@ -160,7 +160,7 @@ func (s *Server) serve(e *core.RequestEvent) {
 			if rest == "" {
 				http.Redirect(w, r, base+url.PathEscape(name)+query(r), http.StatusFound)
 			} else {
-				http.NotFound(w, r)
+				missing(w, r)
 			}
 			return
 		}
@@ -260,7 +260,7 @@ func viewInfo(r *http.Request, mt *storage.Mount, inner string) []byte {
 func (s *Server) raw(w http.ResponseWriter, r *http.Request, mt *storage.Mount, inner string, status int) {
 	node, err := mt.VFS.Stat(inner)
 	if err != nil || node.IsDir() {
-		http.NotFound(w, r)
+		missing(w, r)
 		return
 	}
 	fi := files.Info(node)
@@ -274,7 +274,7 @@ func (s *Server) raw(w http.ResponseWriter, r *http.Request, mt *storage.Mount, 
 	f, err := mt.VFS.OpenFile(inner, os.O_RDONLY, 0)
 	if err != nil {
 		s.app.Logger().Error("share: open file", "error", err)
-		http.Error(w, "the file can't be read", http.StatusBadGateway)
+		http.Error(w, textsFor(r).NoFile, http.StatusBadGateway)
 		return
 	}
 	defer f.Close()
@@ -297,7 +297,12 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request, mt *storage.Mo
 		s.raw(w, r, mt, p, http.StatusNotFound)
 		return
 	}
-	http.NotFound(w, r)
+	missing(w, r)
+}
+
+// missing is a plain 404, the same for every reason.
+func missing(w http.ResponseWriter, r *http.Request) {
+	http.Error(w, textsFor(r).Missing, http.StatusNotFound)
 }
 
 func query(r *http.Request) string {
@@ -341,14 +346,14 @@ func (s *Server) password(w http.ResponseWriter, r *http.Request, sh *core.Recor
 	}
 	if s.limiter.Blocked(ip) {
 		w.Header().Set("Retry-After", "300")
-		s.form(w, r, http.StatusTooManyRequests, "Too many wrong passwords. Try again in a few minutes.")
+		s.form(w, r, http.StatusTooManyRequests, textsFor(r).TooMany)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	pw := r.PostFormValue("password")
 	if bcrypt.CompareHashAndPassword([]byte(sh.GetString("password_hash")), []byte(pw)) != nil {
 		s.limiter.Fail(ip)
-		s.form(w, r, http.StatusUnauthorized, "That password isn't right.")
+		s.form(w, r, http.StatusUnauthorized, textsFor(r).Wrong)
 		return
 	}
 	until := s.now().Add(CookieLife)
@@ -390,8 +395,8 @@ func trustworthy(r *http.Request) bool {
 // ---- Nexus's own pages ----
 
 var pages = template.Must(template.New("").Parse(`
-{{define "head"}}<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>{{.}}</title>
+{{define "head"}}<!doctype html><html lang="{{.T.Tag}}"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>{{.Title}}</title>
 <style>
 :root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; }
 body { margin: 0 auto; max-width: 48rem; padding: 2rem 1.25rem; }
@@ -405,15 +410,15 @@ button { cursor: pointer; }
 .err { color: #d33; }
 </style>{{end}}
 
-{{define "password"}}{{template "head" "Password needed"}}
+{{define "password"}}{{template "head" .}}
 <form method="post">
-<h1 style="margin:0;font-size:1.25rem">This link needs a password</h1>
-{{if .}}<p class="err" role="alert" style="margin:0">{{.}}</p>{{end}}
-<input type="password" name="password" aria-label="Password" autocomplete="current-password" required autofocus>
-<button>Open</button>
+<h1 style="margin:0;font-size:1.25rem">{{.T.Heading}}</h1>
+{{if .Error}}<p class="err" role="alert" style="margin:0">{{.Error}}</p>{{end}}
+<input type="password" name="password" aria-label="{{.T.Password}}" autocomplete="current-password" required autofocus>
+<button>{{.T.Open}}</button>
 </form>{{end}}
 
-{{define "listing"}}{{template "head" .Title}}
+{{define "listing"}}{{template "head" .}}
 <h1 style="font-size:1.25rem;overflow-wrap:anywhere">{{.Title}}</h1>
 <table>
 {{if .Up}}<tr><td colspan="3"><a href="../">../</a></td></tr>{{end}}
@@ -421,7 +426,7 @@ button { cursor: pointer; }
 <td><a href="{{.Href}}">{{.Name}}</a></td>
 <td class="n">{{.Size}}</td>
 <td class="n">{{.Modified}}</td>
-</tr>{{else}}<tr><td>This folder is empty.</td></tr>{{end}}
+</tr>{{else}}<tr><td>{{.T.Empty}}</td></tr>{{end}}
 </table>{{end}}
 `))
 
@@ -431,7 +436,11 @@ func (s *Server) form(w http.ResponseWriter, r *http.Request, status int, msg st
 	h.Set("Content-Security-Policy", ownCSP)
 	w.WriteHeader(status)
 	if r.Method != http.MethodHead {
-		_ = pages.ExecuteTemplate(w, "password", msg)
+		t := textsFor(r)
+		_ = pages.ExecuteTemplate(w, "password", struct {
+			T            texts
+			Title, Error string
+		}{t, t.Needed, msg})
 	}
 }
 
@@ -440,7 +449,7 @@ type entry struct{ Name, Href, Size, Modified string }
 func (s *Server) listing(w http.ResponseWriter, r *http.Request, mt *storage.Mount, inner, rest string) {
 	dir, err := mt.VFS.ReadDir(inner)
 	if err != nil {
-		http.Error(w, "the folder can't be read", http.StatusBadGateway)
+		http.Error(w, textsFor(r).NoFolder, http.StatusBadGateway)
 		return
 	}
 	sort.Slice(dir, func(i, j int) bool {
@@ -450,10 +459,11 @@ func (s *Server) listing(w http.ResponseWriter, r *http.Request, mt *storage.Mou
 		return strings.ToLower(dir[i].Name()) < strings.ToLower(dir[j].Name())
 	})
 	data := struct {
+		T       texts
 		Title   string
 		Up      bool
 		Entries []entry
-	}{Title: path.Base(path.Join("/", mt.Name, inner)) + "/", Up: strings.Trim(rest, "/") != ""}
+	}{T: textsFor(r), Title: path.Base(path.Join("/", mt.Name, inner)) + "/", Up: strings.Trim(rest, "/") != ""}
 	for _, fi := range dir {
 		e := entry{Name: fi.Name(), Href: url.PathEscape(fi.Name()), Modified: fi.ModTime().UTC().Format("2006-01-02 15:04")}
 		if fi.IsDir() {

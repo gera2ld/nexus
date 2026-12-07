@@ -1,39 +1,41 @@
 import { CalendarDays, Contact, Folder, HardDrive, KeyRound, Link2, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
+import { LanguageMenu } from "@/components/LanguageMenu";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 type Feature = { icon: LucideIcon; title: string; text: string };
 
 const features: Feature[] = [
   {
     icon: CalendarDays,
-    title: "Calendars and tasks",
-    text: "Events and to-dos sync over CalDAV with Thunderbird and other calendar apps.",
+    title: t.landing.calendars,
+    text: t.landing.calendarsText,
   },
   {
     icon: Contact,
-    title: "Contacts",
-    text: "One address book on every device, over CardDAV.",
+    title: t.contacts,
+    text: t.landing.contactsText,
   },
   {
     icon: Folder,
-    title: "Files",
-    text: "Browse, preview and edit in the browser, or connect Finder, rclone and other WebDAV apps.",
+    title: t.files,
+    text: t.landing.filesText,
   },
   {
     icon: Link2,
-    title: "Share links",
-    text: "Send a file or publish a folder as a website, with an optional password and expiry date.",
+    title: t.shareLinks,
+    text: t.landing.sharesText,
   },
   {
     icon: KeyRound,
-    title: "App Passwords",
-    text: "Each device gets its own password, limited to what it needs. Revoke one without touching the rest.",
+    title: t.appPasswords,
+    text: t.landing.passwordsText,
   },
   {
     icon: HardDrive,
-    title: "Your storage",
-    text: "Keep files on local disk, S3 or another WebDAV server. The admin chooses which folders each person sees.",
+    title: t.landing.storage,
+    text: t.landing.storageText,
   },
 ];
 
@@ -47,33 +49,33 @@ export function Landing() {
           Nexus
         </Link>
         <nav className="flex items-center gap-1">
+          <LanguageMenu compact />
           <Button asChild variant="ghost" size="sm">
-            <Link to="/files">Dashboard</Link>
+            <Link to="/files">{t.landing.dashboard}</Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
             {/* A page load: /admin is a separate sign-in. */}
-            <a href="/admin">Admin</a>
+            <a href="/admin">{t.landing.admin}</a>
           </Button>
         </nav>
       </header>
       <main className="mx-auto max-w-5xl px-4 pb-20">
         <section className="grid items-center gap-12 py-14 md:grid-cols-[3fr_2fr] md:py-24">
           <div>
-            <h1 className="text-4xl font-semibold tracking-tight text-balance md:text-5xl">
-              Your calendars, contacts and files, on your own server
+            {/* Chinese and Japanese would otherwise break lines inside a word. */}
+            <h1 className="text-4xl font-semibold tracking-tight text-balance wrap-anywhere md:text-5xl [&:lang(ja)]:[word-break:auto-phrase] [&:lang(zh)]:break-keep">
+              {t.landing.title}
             </h1>
-            <p className="mt-5 max-w-prose text-lg text-pretty text-muted-foreground">
-              Nexus keeps them in one place and syncs them with the apps you already use.
-            </p>
+            <p className="mt-5 max-w-prose text-lg text-pretty text-muted-foreground">{t.landing.text}</p>
             <Button asChild size="lg" className="mt-8">
-              <Link to="/files">Open dashboard</Link>
+              <Link to="/files">{t.landing.open}</Link>
             </Button>
           </div>
           <LinkedNodes />
         </section>
         <section aria-labelledby="features">
           <h2 id="features" className="text-2xl font-semibold tracking-tight">
-            What it does
+            {t.landing.what}
           </h2>
           <ul className="mt-6 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
             {features.map(({ icon: Icon, title, text }) => (

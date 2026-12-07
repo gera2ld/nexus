@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { t } from "@/i18n";
 
 /** A destructive confirmation; open while `open` is true. */
 export function Confirm(props: {
@@ -26,7 +27,7 @@ export function Confirm(props: {
           <AlertDialogDescription>{props.description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={props.onConfirm}>
             {props.action}
           </AlertDialogAction>

@@ -1,7 +1,8 @@
 import { Cloud, HardDrive, Server, type LucideProps } from "lucide-react";
 import type { StorageType } from "@/api/client";
+import { t } from "@/i18n";
 
-export const typeNames: Record<StorageType, string> = { local: "Local disk", s3: "S3", webdav: "WebDAV" };
+export const typeNames: Record<StorageType, string> = t.storageTypes;
 
 const icons = { local: HardDrive, s3: Cloud, webdav: Server } satisfies Record<StorageType, unknown>;
 

@@ -1,3 +1,6 @@
+import { t } from "@/i18n";
+import { locale } from "@/i18n/lang";
+import { serverText } from "@/i18n/server";
 import { onUnauthorized, token } from "./client";
 
 /**
@@ -58,7 +61,7 @@ async function fail(r: Response, what: string): Promise<never> {
   // The server's errors are short plain-text sentences.
   const text = (await r.text().catch(() => "")).trim();
   const msg = text && text.length < 300 && !text.startsWith("<") ? text : r.statusText;
-  throw new DavError(`${what}: ${msg || `error ${r.status}`}`, r.status);
+  throw new DavError(t.fileErrors.because(what, serverText(msg) || t.fileErrors.status(r.status)), r.status);
 }
 
 const PROPS = `<?xml version="1.0" encoding="utf-8"?>
@@ -99,43 +102,44 @@ export function parseMultistatus(xml: string): Entry[] {
 /** Lists a folder: its entries, folders first, then by name. */
 export async function list(p: string): Promise<Entry[]> {
   const r = await send("PROPFIND", p, { headers: { Depth: "1", "Content-Type": "application/xml" }, body: PROPS });
-  if (r.status !== 207) await fail(r, "Couldn't list this folder");
+  if (r.status !== 207) await fail(r, t.fileErrors.list);
   return parseMultistatus(await r.text())
     .filter((e) => e.path !== p)
-    .toSorted((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    .toSorted((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name, locale, { numeric: true }));
 }
 
 /** One file's or folder's properties. */
 export async function stat(p: string): Promise<Entry> {
   const r = await send("PROPFIND", p, { headers: { Depth: "0", "Content-Type": "application/xml" }, body: PROPS });
-  if (r.status !== 207) await fail(r, r.status === 404 ? "Not found" : "Couldn't open this");
+  if (r.status === 404) throw new DavError(t.fileErrors.notFound, 404);
+  if (r.status !== 207) await fail(r, t.fileErrors.open);
   const [e] = parseMultistatus(await r.text());
-  if (!e) throw new DavError("Not found", 404);
+  if (!e) throw new DavError(t.fileErrors.notFound, 404);
   return e;
 }
 
 export async function mkcol(p: string) {
   const r = await send("MKCOL", p);
-  if (r.status === 405) throw new DavError("Something with that name is already there.", 405);
-  if (!r.ok) await fail(r, "Couldn't create the folder");
+  if (r.status === 405) throw new DavError(t.fileErrors.nameTaken, 405);
+  if (!r.ok) await fail(r, t.fileErrors.create);
 }
 
 export async function remove(p: string) {
   const r = await send("DELETE", p);
-  if (!r.ok) await fail(r, `Couldn't delete ${p}`);
+  if (!r.ok) await fail(r, t.fileErrors.delete(p));
 }
 
 /** MOVE or COPY without overwriting; a 412 means the name is taken. */
 export async function transfer(method: "MOVE" | "COPY", from: string, to: string) {
   const r = await send(method, from, { headers: { Destination: rawURL(to), Overwrite: "F" } });
-  if (r.status === 412) throw new DavError(`${to} already exists.`, 412);
-  if (!r.ok) await fail(r, `Couldn't ${method === "MOVE" ? "move" : "copy"} ${from}`);
+  if (r.status === 412) throw new DavError(t.fileErrors.exists(to), 412);
+  if (!r.ok) await fail(r, t.fileErrors[method === "MOVE" ? "move" : "copy"](from));
 }
 
 /** Reads a file as text with its ETag; `range` reads only the start. */
 export async function readText(p: string, range?: number): Promise<{ text: string; etag: string; bytes: Uint8Array }> {
   const r = await send("GET", p, { headers: range ? { Range: `bytes=0-${range - 1}` } : {}, cache: "no-store" });
-  if (!r.ok) await fail(r, "Couldn't read the file");
+  if (!r.ok) await fail(r, t.fileErrors.read);
   const bytes = new Uint8Array(await r.arrayBuffer());
   return { text: new TextDecoder().decode(bytes), etag: r.headers.get("ETag") ?? "", bytes };
 }
@@ -143,7 +147,7 @@ export async function readText(p: string, range?: number): Promise<{ text: strin
 /** Reads a whole file as a Blob, for files too large to decode as text. */
 export async function readBlob(p: string): Promise<Blob> {
   const r = await send("GET", p, { cache: "no-store" });
-  if (!r.ok) await fail(r, "Couldn't read the file");
+  if (!r.ok) await fail(r, t.fileErrors.read);
   return r.blob();
 }
 
@@ -153,8 +157,8 @@ export async function readBlob(p: string): Promise<Blob> {
  */
 export async function writeText(p: string, text: string, etag?: string): Promise<string> {
   const r = await send("PUT", p, { body: text, headers: etag ? { "If-Match": etag } : {} });
-  if (r.status === 412) throw new DavError("The file changed on the server since you opened it.", 412);
-  if (!r.ok) await fail(r, "Couldn't save");
+  if (r.status === 412) throw new DavError(t.fileErrors.changed, 412);
+  if (!r.ok) await fail(r, t.fileErrors.save);
   return r.headers.get("ETag") ?? (await stat(p)).etag;
 }
 
@@ -165,16 +169,17 @@ export async function writeText(p: string, text: string, etag?: string): Promise
 export function upload(p: string, file: File, onProgress: (fraction: number) => void, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
+    const failed = (why: string) => t.fileErrors.because(t.fileErrors.upload(file.name), why);
     x.open("PUT", rawPath(p));
     x.setRequestHeader("Authorization", `Bearer ${token.get()}`);
     x.upload.addEventListener("progress", (e) => e.lengthComputable && onProgress(e.loaded / e.total));
     x.addEventListener("load", () => {
       if (x.status === 401) onUnauthorized();
       if (x.status >= 200 && x.status < 300) resolve();
-      else reject(new DavError(`Couldn't upload ${file.name}: ${x.responseText.trim() || x.statusText}`, x.status));
+      else reject(new DavError(failed(serverText(x.responseText.trim() || x.statusText)), x.status));
     });
-    x.addEventListener("error", () => reject(new DavError(`Couldn't upload ${file.name}: the connection failed.`, 0)));
-    x.addEventListener("abort", () => reject(new DavError(`Upload of ${file.name} cancelled.`, 0)));
+    x.addEventListener("error", () => reject(new DavError(failed(t.fileErrors.connection), 0)));
+    x.addEventListener("abort", () => reject(new DavError(t.fileErrors.uploadCancelled(file.name), 0)));
     signal?.addEventListener("abort", () => x.abort());
     x.send(file);
   });
@@ -184,8 +189,8 @@ export function upload(p: string, file: File, onProgress: (fraction: number) => 
 
 /** The folder holding p: "/docs/a/b.txt" → "/docs/a/". */
 export function parentOf(p: string) {
-  const t = p.replace(/\/$/, "");
-  return t.slice(0, t.lastIndexOf("/") + 1) || "/";
+  const bare = p.replace(/\/$/, "");
+  return bare.slice(0, bare.lastIndexOf("/") + 1) || "/";
 }
 
 /** The mount a path is in, or "" for the top level. */
@@ -195,8 +200,8 @@ export function mountOf(p: string) {
 
 /** Names that can't be used for files or folders. */
 export function badName(name: string) {
-  if (!name.trim()) return "Type a name.";
-  if (name.includes("/")) return "Names can't contain /.";
-  if (name === "." || name === "..") return "That name is reserved.";
+  if (!name.trim()) return t.file.needName;
+  if (name.includes("/")) return t.file.noSlash;
+  if (name === "." || name === "..") return t.file.reserved;
   return "";
 }

@@ -6,6 +6,7 @@
 // inherits the app's CSP, which blocks inline scripts.
 import { marked } from "marked";
 import { useEffect, useRef, useState } from "react";
+import { viewerText } from "@/i18n/viewer";
 import { tableViewer, type PreviewKind } from "./kinds";
 
 const MARKDOWN_STYLE = `
@@ -100,7 +101,7 @@ export function TableView({ data, name }: { data: Blob | string; name: string })
         ready.current = true;
         send();
       } else if (e.data?.type === "hypertable:loaded") {
-        setError(e.data.ok ? "" : String(e.data.error ?? "The table viewer couldn't read this file."));
+        setError(e.data.ok ? "" : String(e.data.error ?? viewerText.tableFailed));
       }
     };
     addEventListener("message", onMessage);

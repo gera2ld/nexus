@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { firstLine, forProvider, typeNames, useAccounts, useStorageOptions } from "@/hooks/admin";
 import { useAction } from "@/hooks/queries";
+import { t } from "@/i18n";
 import { FolderBrowser } from "./FolderBrowser";
 
 export function Storage() {
@@ -23,24 +24,19 @@ export function Storage() {
   const remove = useAction(
     (id: string) => unwrap(api.DELETE("/admin/storage-accounts/{id}", { params: { path: { id } } })),
     ["storage-accounts"],
-    "Storage account deleted",
+    t.admin.accountDeleted,
   );
 
   if (!list.data) return <Loading error={list.error} />;
   return (
     <>
-      <PageHeader
-        title="Storage"
-        description="Where files live. A mount gives one user a folder of a storage account; the same account can back many mounts."
-      >
+      <PageHeader title={t.storage} description={t.admin.storageText}>
         <Button onClick={() => setCreating(true)}>
-          <Plus /> New storage account
+          <Plus /> {t.admin.newAccount}
         </Button>
       </PageHeader>
       {list.data.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          No storage accounts yet. Add a local disk, an S3 or a WebDAV account, then give users mounts on it.
-        </p>
+        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{t.admin.noAccounts}</p>
       ) : (
         <div className="grid gap-3">
           {list.data.map((a) => (
@@ -50,9 +46,7 @@ export function Storage() {
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className="font-medium">{a.name}</span>
                     <Badge variant="secondary">{typeNames[a.type]}</Badge>
-                    <span className="text-sm text-muted-foreground">
-                      {a.mounts === 0 ? "No mounts" : a.mounts === 1 ? "1 mount" : `${a.mounts} mounts`}
-                    </span>
+                    <span className="text-sm text-muted-foreground">{t.admin.mountCount(a.mounts)}</span>
                   </div>
                   {Object.keys(a.options).length > 0 && (
                     <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-xs">
@@ -66,26 +60,26 @@ export function Storage() {
                   )}
                   {a.secrets.length > 0 && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Stored encrypted: <span className="font-mono">{a.secrets.join(", ")}</span>
+                      {t.admin.storedSecrets} <span className="font-mono">{a.secrets.join(", ")}</span>
                     </p>
                   )}
                 </div>
                 <div className="flex gap-1">
                   <Button variant="ghost" size="sm" onClick={() => setBrowsing(a)}>
-                    <FolderOpen /> Browse
+                    <FolderOpen /> {t.browse}
                   </Button>
                   <Button variant="ghost" size="sm" onClick={() => setEditing(a)}>
-                    Edit
+                    {t.edit}
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     className="text-destructive"
                     disabled={a.mounts > 0}
-                    title={a.mounts > 0 ? "Delete or move its mounts first" : undefined}
+                    title={a.mounts > 0 ? t.admin.mountsFirst : undefined}
                     onClick={() => setDeleting(a)}
                   >
-                    Delete
+                    {t.delete}
                   </Button>
                 </div>
               </CardContent>
@@ -100,9 +94,9 @@ export function Storage() {
       <Confirm
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title={`Delete ${deleting?.name}?`}
-        description="Nexus forgets the account and its secrets. The files on it are not touched."
-        action="Delete"
+        title={t.deleteNamed(deleting?.name ?? "")}
+        description={t.admin.deleteAccountText}
+        action={t.delete}
         onConfirm={() => deleting && remove.mutate(deleting.id)}
       />
     </>
@@ -151,7 +145,7 @@ function AccountForm({
         ? unwrap(api.PATCH("/admin/storage-accounts/{id}", { params: { path: { id: account.id } }, body: v }))
         : unwrap(api.POST("/admin/storage-accounts", { body: { ...v, type } })),
     ["storage-accounts"],
-    account ? "Storage account saved" : "Storage account created",
+    account ? t.admin.accountSaved : t.admin.accountCreated,
   );
 
   function setValue(name: string, value: string) {
@@ -195,15 +189,11 @@ function AccountForm({
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
         <form onSubmit={submit} className="grid gap-5">
           <DialogHeader>
-            <DialogTitle>{account ? `Edit ${account.name}` : "New storage account"}</DialogTitle>
-            <DialogDescription>
-              {account
-                ? "Mounts on it pick up the change on their next request."
-                : "After saving, Nexus lists the account so you can see the connection works."}
-            </DialogDescription>
+            <DialogTitle>{account ? t.editNamed(account.name) : t.admin.newAccount}</DialogTitle>
+            <DialogDescription>{account ? t.admin.editAccountText : t.admin.newAccountText}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
-            <Label htmlFor="acc-name">Name</Label>
+            <Label htmlFor="acc-name">{t.name}</Label>
             <Input
               id="acc-name"
               name="name"
@@ -211,31 +201,26 @@ function AccountForm({
               required
               maxLength={100}
               autoFocus
-              placeholder="e.g. NAS, Backblaze"
+              placeholder={t.admin.accountPlaceholder}
             />
           </div>
           {!account && (
             <fieldset className="grid gap-2">
-              <legend className="mb-2 text-sm font-medium">Type</legend>
+              <legend className="mb-2 text-sm font-medium">{t.admin.type}</legend>
               <div className="flex gap-4">
-                {(["s3", "webdav", "local"] as Type[]).map((t) => (
-                  <Label key={t} className="font-normal">
-                    <input type="radio" name="type" value={t} checked={type === t} onChange={() => setType(t)} className="accent-primary" />
-                    {typeNames[t]}
+                {(["s3", "webdav", "local"] as Type[]).map((x) => (
+                  <Label key={x} className="font-normal">
+                    <input type="radio" name="type" value={x} checked={type === x} onChange={() => setType(x)} className="accent-primary" />
+                    {typeNames[x]}
                   </Label>
                 ))}
               </div>
             </fieldset>
           )}
-          {type === "local" && (
-            <p className="text-sm text-muted-foreground">
-              Local disk needs no settings. Each mount names an absolute folder on the server.
-            </p>
-          )}
+          {type === "local" && <p className="text-sm text-muted-foreground">{t.admin.localText}</p>}
           {type === "webdav" && (
             <p className="text-sm text-muted-foreground">
-              Each mount names a folder under the URL. For a server run with <code className="font-mono">rclone serve webdav</code>, set
-              vendor to <code className="font-mono">rclone</code> so uploads stream and modification times are kept.
+              {t.admin.webdavText(<code className="font-mono">rclone serve webdav</code>, <code className="font-mono">rclone</code>)}
             </p>
           )}
           {options.error && <p className="text-sm text-destructive">{options.error.message}</p>}
@@ -254,11 +239,9 @@ function AccountForm({
 
           {options.data && options.data.some((o) => o.advanced) && (
             <details className="group rounded-md border px-3 py-2" open={advancedRows.length > 0}>
-              <summary className="cursor-pointer text-sm font-medium">Advanced options</summary>
+              <summary className="cursor-pointer text-sm font-medium">{t.admin.advanced}</summary>
               <div className="mt-3 grid gap-2">
-                <p className="text-xs text-muted-foreground">
-                  Any other rclone option for {typeNames[type]}, by name. Secret ones are stored encrypted.
-                </p>
+                <p className="text-xs text-muted-foreground">{t.admin.advancedText(typeNames[type])}</p>
                 <datalist id={listId}>
                   {options.data
                     .filter((o) => o.advanced)
@@ -271,14 +254,14 @@ function AccountForm({
                 {advancedRows.map((r) => (
                   <div key={r.key} className="flex gap-2">
                     <Input
-                      aria-label="Option name"
+                      aria-label={t.admin.optionName}
                       list={listId}
                       value={r.name}
                       className="font-mono text-xs"
                       onChange={(e) => setRows((rs) => rs.map((x) => (x.key === r.key ? { ...x, name: e.target.value } : x)))}
                     />
                     <Input
-                      aria-label={`Value of ${r.name || "option"}`}
+                      aria-label={t.admin.valueOf(r.name || t.admin.option)}
                       type={byName.get(r.name)?.secret ? "password" : "text"}
                       value={r.value}
                       className="font-mono text-xs"
@@ -288,7 +271,7 @@ function AccountForm({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label={`Remove ${r.name || "option"}`}
+                      aria-label={t.admin.removeOption(r.name || t.admin.option)}
                       onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
                     >
                       <Trash2 />
@@ -300,7 +283,7 @@ function AccountForm({
                   .map((k) => (
                     <div key={k} className="flex items-center gap-2 text-xs">
                       <span className="font-mono">{k}</span>
-                      <span className="text-muted-foreground">{secrets[k] === "" ? "will be removed" : "stored encrypted"}</span>
+                      <span className="text-muted-foreground">{secrets[k] === "" ? t.admin.willBeRemoved : t.admin.stored}</span>
                       {secrets[k] !== "" && (
                         <Button
                           type="button"
@@ -309,7 +292,7 @@ function AccountForm({
                           className="h-auto p-0 text-xs"
                           onClick={() => setSecrets((s) => ({ ...s, [k]: "" }))}
                         >
-                          Remove
+                          {t.remove}
                         </Button>
                       )}
                     </div>
@@ -321,17 +304,17 @@ function AccountForm({
                   className="justify-self-start"
                   onClick={() => setRows((rs) => [...rs, { key: Date.now(), name: "", value: "" }])}
                 >
-                  <Plus /> Add option
+                  <Plus /> {t.admin.addOption}
                 </Button>
               </div>
             </details>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              {t.cancel}
             </Button>
             <Button type="submit" disabled={save.isPending}>
-              {account ? "Save" : "Create"}
+              {account ? t.save : t.create}
             </Button>
           </DialogFooter>
         </form>
@@ -356,12 +339,12 @@ function OptionField(props: {
   const label = (
     <Label htmlFor={id} className="flex-wrap gap-x-2">
       <span className="font-mono">{o.name}</span>
-      {o.secret && <Badge variant="outline">secret</Badge>}
+      {o.secret && <Badge variant="outline">{t.admin.secret}</Badge>}
     </Label>
   );
   // A yes/no option is a select of yes, no and the default.
   if (o.type === "bool" && !o.examples.length) {
-    examples.push({ value: "true", help: "Yes", provider: "" }, { value: "false", help: "No", provider: "" });
+    examples.push({ value: "true", help: t.admin.yes, provider: "" }, { value: "false", help: t.admin.no, provider: "" });
   }
   // A fixed list (provider, ACLs, yes/no) is a select; otherwise examples are suggestions.
   const field =
@@ -372,7 +355,7 @@ function OptionField(props: {
         onChange={(e) => props.onChange(e.target.value)}
         required={o.required || o.name === "provider"}
       >
-        <option value="">{o.default ? `Default (${o.default})` : "Choose…"}</option>
+        <option value="">{o.default ? t.admin.default(o.default) : t.admin.choose}</option>
         {examples.map((e) => (
           <option key={e.value} value={e.value}>
             {e.value === firstLine(e.help) || !e.help ? e.value : `${e.value}: ${firstLine(e.help)}`}
@@ -388,7 +371,7 @@ function OptionField(props: {
           value={props.value}
           onChange={(e) => props.onChange(e.target.value)}
           list={examples.length ? `${id}-ex` : undefined}
-          placeholder={o.secret ? (props.stored ? "Stored; leave empty to keep" : "") : o.default && o.default !== "false" ? o.default : ""}
+          placeholder={o.secret ? (props.stored ? t.admin.keepStored : "") : o.default && o.default !== "false" ? o.default : ""}
           className="font-mono"
         />
         {examples.length > 0 && (
@@ -412,11 +395,11 @@ function OptionField(props: {
           <>
             {" "}
             <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={props.onRemove}>
-              Remove the stored value
+              {t.admin.removeStored}
             </Button>
           </>
         )}
-        {props.removed && " The stored value will be removed."}
+        {props.removed && ` ${t.admin.storedRemoved}`}
       </p>
     </div>
   );

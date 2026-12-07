@@ -1,12 +1,13 @@
 import { Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { copy } from "@/hooks/use-copy";
+import { t } from "@/i18n";
 
 /**
  * A value shown in monospace with a copy button. `block` makes it one
  * full-width box with the button inside, for long values like addresses.
  */
-export function CopyField({ value, label, block }: { value: string; label?: string; block?: boolean }) {
+export function CopyField({ value, label, block }: { value: string; label: string; block?: boolean }) {
   if (block) {
     return (
       <div className="flex w-full min-w-0 items-start rounded-md bg-muted">
@@ -15,8 +16,8 @@ export function CopyField({ value, label, block }: { value: string; label?: stri
           variant="ghost"
           size="icon"
           className="size-8 shrink-0"
-          aria-label={`Copy ${label ?? "value"}`}
-          onClick={() => copy(value, `${label ?? "Value"} copied`)}
+          aria-label={t.copy(label)}
+          onClick={() => copy(value, t.copied(label))}
         >
           <Copy className="size-3.5" />
         </Button>
@@ -30,8 +31,8 @@ export function CopyField({ value, label, block }: { value: string; label?: stri
         variant="ghost"
         size="icon"
         className="size-7 shrink-0"
-        aria-label={`Copy ${label ?? "value"}`}
-        onClick={() => copy(value, `${label ?? "Value"} copied`)}
+        aria-label={t.copy(label)}
+        onClick={() => copy(value, t.copied(label))}
       >
         <Copy className="size-3.5" />
       </Button>

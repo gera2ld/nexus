@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { realm } from "@/api/client";
+import { LanguageMenu } from "@/components/LanguageMenu";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 
 export function SignIn() {
@@ -26,22 +28,20 @@ export function SignIn() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center p-4">
+    <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-xl">{realm === "users" ? "Sign in to Nexus" : "Nexus admin"}</CardTitle>
-          <CardDescription>
-            {realm === "users" ? "Use your account password here." : "Sign in as a superuser, the same account as the PocketBase admin UI."}
-          </CardDescription>
+          <CardTitle className="text-xl">{realm === "users" ? t.signIn.title : t.nav.admin}</CardTitle>
+          <CardDescription>{realm === "users" ? t.signIn.text : t.signIn.adminText}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={submit} className="grid gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t.signIn.email}</Label>
               <Input id="email" name="email" type="email" autoComplete="username" required autoFocus />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password">{t.password}</Label>
               <Input id="password" name="password" type="password" autoComplete="current-password" required />
             </div>
             {error && (
@@ -50,11 +50,12 @@ export function SignIn() {
               </p>
             )}
             <Button type="submit" disabled={busy}>
-              {busy ? "Signing in…" : "Sign in"}
+              {busy ? t.signIn.busy : t.signIn.submit}
             </Button>
           </form>
         </CardContent>
       </Card>
+      <LanguageMenu />
     </main>
   );
 }

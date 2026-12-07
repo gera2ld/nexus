@@ -3,6 +3,7 @@ import { createContext, useContext, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { type Account } from "@/api/client";
+import { LanguageSection } from "@/components/LanguageMenu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -14,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAvatarURL } from "@/hooks/queries";
+import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
@@ -133,7 +135,7 @@ function AccountMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         className="rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        aria-label={`Account: ${account.email}`}
+        aria-label={t.nav.account(account.email)}
       >
         <AccountAvatar account={account} className="size-8" />
       </DropdownMenuTrigger>
@@ -158,15 +160,18 @@ function AccountMenu({
             <DropdownMenuSeparator />
           </>
         )}
-        {settings && (
+        {settings ? (
           <DropdownMenuItem asChild>
             <Link to={settings}>
-              <Settings /> Settings
+              <Settings /> {t.settings}
             </Link>
           </DropdownMenuItem>
+        ) : (
+          // With no settings page, the language is chosen here.
+          <LanguageSection />
         )}
         <DropdownMenuItem onSelect={onSignOut}>
-          <LogOut /> Sign out
+          <LogOut /> {t.nav.signOut}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -217,15 +222,15 @@ export function PageHeader({
 export function NotFound({ home }: { home: string }) {
   return (
     <div className="py-16 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight">Not found</h1>
-      <p className="mt-2 text-sm text-muted-foreground">There's no page at this address.</p>
+      <h1 className="text-2xl font-semibold tracking-tight">{t.notFound.title}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{t.notFound.text}</p>
       <Link to={home} className="mt-4 inline-block text-sm underline underline-offset-4">
-        Go to the home page
+        {t.notFound.home}
       </Link>
     </div>
   );
 }
 
 export function Loading({ error }: { error?: Error | null }) {
-  return <p className="text-sm text-muted-foreground">{error ? error.message : "Loading…"}</p>;
+  return <p className="text-sm text-muted-foreground">{error ? error.message : t.loading}</p>;
 }

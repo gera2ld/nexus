@@ -21,6 +21,7 @@ import { Link } from "react-router";
 import { list, mountOf } from "@/api/dav";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import { useMe } from "@/hooks/queries";
 import { MountIcon } from "@/lib/storage";
@@ -112,14 +113,14 @@ export function Crumbs({ path, onPick, head = 1, tail }: { path: string; onPick?
     ));
 
   return (
-    <nav aria-label="Folder" className="flex min-w-0 items-center gap-1 text-sm">
+    <nav aria-label={t.file.folder} className="flex min-w-0 items-center gap-1 text-sm">
       {onPick && (
         <>
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label="All mounts"
-            title="All mounts"
+            aria-label={t.file.allMounts}
+            title={t.file.allMounts}
             className="shrink-0 text-muted-foreground"
             disabled={!current}
             onClick={() => onPick("/")}
@@ -129,7 +130,7 @@ export function Crumbs({ path, onPick, head = 1, tail }: { path: string; onPick?
           {current && sep}
         </>
       )}
-      {!onPick && !current && <span className="font-medium">Files</span>}
+      {!onPick && !current && <span className="font-medium">{t.files}</span>}
       {steps(first, "shrink-0")}
       {hidden.length > 0 && (
         <>
@@ -138,7 +139,7 @@ export function Crumbs({ path, onPick, head = 1, tail }: { path: string; onPick?
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`${hidden.length} more folders`}
+                aria-label={t.file.moreFolders(hidden.length)}
                 className="shrink-0 text-muted-foreground"
               >
                 …

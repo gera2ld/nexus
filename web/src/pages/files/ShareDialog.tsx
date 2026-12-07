@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAction, useShares } from "@/hooks/queries";
+import { t } from "@/i18n";
 import { formatDate } from "@/lib/format";
 
 /** What a link shares: a Files page path ("/mount/…", folders end in /). */
@@ -49,24 +50,24 @@ export function ShareLinks({ share: s }: { share: Share }) {
     <div className="grid min-w-0 gap-2">
       {s.viewUrl ? (
         <>
-          <CopyField block value={s.viewUrl} label="link" />
+          <CopyField block value={s.viewUrl} label={t.shares.link} />
           <p className="text-xs text-muted-foreground">
-            Opens in Nexus's viewer. The file itself: <CopyField value={s.url} label="file link" />
+            {t.shares.viewerNote} <CopyField value={s.url} label={t.shares.fileLink} />
           </p>
         </>
       ) : (
-        <CopyField block value={s.url} label="link" />
+        <CopyField block value={s.url} label={t.shares.link} />
       )}
       <div className="flex flex-wrap gap-1">
-        {s.hasPassword && <Badge variant="secondary">Password</Badge>}
+        {s.hasPassword && <Badge variant="secondary">{t.password}</Badge>}
         {!s.expires ? (
-          <Badge variant="outline">No expiry</Badge>
+          <Badge variant="outline">{t.shares.noExpiry}</Badge>
         ) : isExpired(s) ? (
-          <Badge variant="destructive">Expired {formatDate(s.expires)}</Badge>
+          <Badge variant="destructive">{t.shares.expiredAt(formatDate(s.expires))}</Badge>
         ) : (
-          <Badge variant="secondary">Until {formatDate(s.expires)}</Badge>
+          <Badge variant="secondary">{t.shares.until(formatDate(s.expires))}</Badge>
         )}
-        {s.dir && s.listing && <Badge variant="secondary">Lists files</Badge>}
+        {s.dir && s.listing && <Badge variant="secondary">{t.shares.listsFiles}</Badge>}
       </div>
     </div>
   );
@@ -79,7 +80,7 @@ export function ShareDialog({ entry, onClose }: { entry: Shareable; onClose: () 
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Share | null>(null);
   const [deleting, setDeleting] = useState<Share | null>(null);
-  const remove = useAction((id: string) => unwrap(api.DELETE("/shares/{id}", { params: { path: { id } } })), ["shares"], "Link deleted");
+  const remove = useAction((id: string) => unwrap(api.DELETE("/shares/{id}", { params: { path: { id } } })), ["shares"], t.shares.deleted);
   const shares = list.data ?? [];
   const form = adding || editing || (list.data && shares.length === 0);
 
@@ -88,11 +89,8 @@ export function ShareDialog({ entry, onClose }: { entry: Shareable; onClose: () 
       <Dialog open onOpenChange={(o) => !o && onClose()}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Share {entry.name}</DialogTitle>
-            <DialogDescription>
-              Anyone with a link can {entry.dir ? "open this folder and everything in it" : "open this file"}, without signing in.
-              {entry.dir && " A folder with an index.html is shown as a website."}
-            </DialogDescription>
+            <DialogTitle>{t.shares.title(entry.name)}</DialogTitle>
+            <DialogDescription>{entry.dir ? t.shares.folderText : t.shares.fileText}</DialogDescription>
           </DialogHeader>
           {list.error && (
             <p role="alert" className="text-sm text-destructive">
@@ -117,13 +115,13 @@ export function ShareDialog({ entry, onClose }: { entry: Shareable; onClose: () 
                   <li key={s.id} className="grid gap-2 rounded-lg border p-3">
                     <ShareLinks share={s} />
                     <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span>{s.lastAccess ? `Last opened ${formatDate(s.lastAccess)}` : "Not opened yet"}</span>
+                      <span>{s.lastAccess ? t.shares.openedAt(formatDate(s.lastAccess)) : t.shares.notOpened}</span>
                       <span>
                         <Button variant="ghost" size="sm" onClick={() => setEditing(s)}>
-                          Edit
+                          {t.edit}
                         </Button>
                         <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setDeleting(s)}>
-                          Delete
+                          {t.delete}
                         </Button>
                       </span>
                     </div>
@@ -132,9 +130,9 @@ export function ShareDialog({ entry, onClose }: { entry: Shareable; onClose: () 
               </ul>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setAdding(true)}>
-                  <Plus /> New link
+                  <Plus /> {t.shares.new}
                 </Button>
-                <Button onClick={onClose}>Done</Button>
+                <Button onClick={onClose}>{t.done}</Button>
               </DialogFooter>
             </>
           )}
@@ -143,9 +141,9 @@ export function ShareDialog({ entry, onClose }: { entry: Shareable; onClose: () 
       <Confirm
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title="Delete this link?"
-        description="It stops working at once, for everyone who has it. A new link would be a different address."
-        action="Delete"
+        title={t.shares.deleteTitle}
+        description={t.shares.deleteText}
+        action={t.delete}
         onConfirm={() => deleting && remove.mutate(deleting.id)}
       />
     </>
@@ -174,25 +172,25 @@ export function ShareForm(props: { entry?: Shareable; share: Share | null; onDon
     (body: { mount: string; path: string; password?: string; expires?: string; listing?: boolean }) =>
       unwrap(api.POST("/shares", { body })),
     ["shares"],
-    "Link made",
+    t.shares.made,
     true,
   );
   const update = useAction(
     ({ id, ...body }: { id: string; password?: string; expires?: string; listing?: boolean }) =>
       unwrap(api.PATCH("/shares/{id}", { params: { path: { id } }, body })),
     ["shares"],
-    "Link saved",
+    t.shares.saved,
     true,
   );
   const busy = create.isPending || update.isPending;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (usePassword && !password && !s?.hasPassword) return setError("Type a password, or turn it off.");
+    if (usePassword && !password && !s?.hasPassword) return setError(t.shares.needPassword);
     // An expiry left as it was is kept, even one that has passed.
     const kept = !!s && expires === localInput(s.expires);
     const exp = expires ? new Date(expires).toISOString() : "";
-    if (!kept && exp && new Date(exp) <= new Date()) return setError("Pick a time in the future.");
+    if (!kept && exp && new Date(exp) <= new Date()) return setError(t.shares.needFuture);
     // An empty password field keeps the current one.
     const pw = !usePassword ? "" : password || undefined;
     try {
@@ -215,31 +213,29 @@ export function ShareForm(props: { entry?: Shareable; share: Share | null; onDon
       <div className="grid gap-2">
         <div className="flex items-center gap-2">
           <Checkbox id="use-password" checked={usePassword} onCheckedChange={(v) => setUsePassword(v === true)} />
-          <Label htmlFor="use-password">Ask for a password</Label>
+          <Label htmlFor="use-password">{t.shares.askPassword}</Label>
         </div>
         {usePassword && (
           <Input
             type="password"
-            aria-label="Password"
+            aria-label={t.password}
             autoComplete="new-password"
             maxLength={72}
-            placeholder={s?.hasPassword ? "Leave empty to keep the current password" : "Password"}
+            placeholder={s?.hasPassword ? t.shares.keepPassword : t.password}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         )}
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="expires">Stops working at (optional)</Label>
+        <Label htmlFor="expires">{t.shares.stopsAt}</Label>
         <Input id="expires" type="datetime-local" value={expires} onChange={(e) => setExpires(e.target.value)} />
-        {s && isExpired(s) && (
-          <p className="text-xs text-muted-foreground">This link has expired. A later time, or none, makes it work again.</p>
-        )}
+        {s && isExpired(s) && <p className="text-xs text-muted-foreground">{t.shares.revive}</p>}
       </div>
       {dir && (
         <div className="flex items-center gap-2">
           <Checkbox id="listing" checked={listing} onCheckedChange={(v) => setListing(v === true)} />
-          <Label htmlFor="listing">List the files in folders without an index.html</Label>
+          <Label htmlFor="listing">{t.shares.list}</Label>
         </div>
       )}
       {error && (
@@ -249,10 +245,10 @@ export function ShareForm(props: { entry?: Shareable; share: Share | null; onDon
       )}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={props.onCancel}>
-          Cancel
+          {t.cancel}
         </Button>
         <Button type="submit" disabled={busy}>
-          <Link2 /> {s ? "Save" : "Make link"}
+          <Link2 /> {s ? t.save : t.shares.make}
         </Button>
       </DialogFooter>
     </form>

@@ -29,6 +29,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { copy } from "@/hooks/use-copy";
 import { useAction, useShares } from "@/hooks/queries";
+import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { EntryIcon } from "@/pages/files/common";
@@ -66,7 +67,7 @@ export function Shares() {
   const [editing, setEditing] = useState<Share | null>(null);
   const [deleting, setDeleting] = useState<Share | null>(null);
   const [managing, setManaging] = useState<Entry | null>(null);
-  const remove = useAction((id: string) => unwrap(api.DELETE("/shares/{id}", { params: { path: { id } } })), ["shares"], "Link deleted");
+  const remove = useAction((id: string) => unwrap(api.DELETE("/shares/{id}", { params: { path: { id } } })), ["shares"], t.shares.deleted);
 
   const all = byEntry(list.data ?? []);
   const pages = Math.max(1, Math.ceil(all.length / PAGE));
@@ -76,26 +77,22 @@ export function Shares() {
 
   return (
     <>
-      <PageHeader
-        title="Share links"
-        icon={Link2}
-        description="Anyone with a link can open what it shares, without signing in. Make links with Share on the Files page."
-      />
+      <PageHeader title={t.shareLinks} icon={Link2} description={t.shares.description} />
       {!list.data ? (
         <Loading error={list.error} />
       ) : all.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">No share links yet.</p>
+        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{t.shares.none}</p>
       ) : (
         <>
           <div className="rounded-lg border">
             <Table className="table-fixed">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Shares</TableHead>
-                  <TableHead className="w-24">Limits</TableHead>
-                  <TableHead className="hidden w-44 md:table-cell">Last opened</TableHead>
+                  <TableHead>{t.shares.shares}</TableHead>
+                  <TableHead className="w-24">{t.shares.limits}</TableHead>
+                  <TableHead className="hidden w-44 md:table-cell">{t.shares.lastOpened}</TableHead>
                   <TableHead className="w-24">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t.shares.actions}</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -121,29 +118,31 @@ export function Shares() {
                       <TableCell>
                         {many ? (
                           <span className="grid text-muted-foreground">
-                            <span>{e.links.length} links</span>
-                            {expired > 0 && <span className="text-destructive">{dead ? "All" : expired} expired</span>}
+                            <span>{t.shares.linkCount(e.links.length)}</span>
+                            {expired > 0 && (
+                              <span className="text-destructive">{dead ? t.shares.allExpired : t.shares.someExpired(expired)}</span>
+                            )}
                           </span>
                         ) : (
                           <Limits share={s} />
                         )}
                       </TableCell>
                       <TableCell className="hidden text-muted-foreground md:table-cell">
-                        {e.lastAccess ? formatDate(e.lastAccess) : "Never"}
+                        {e.lastAccess ? formatDate(e.lastAccess) : t.never}
                       </TableCell>
                       <TableCell className="text-right whitespace-nowrap">
                         {many ? (
                           <Button variant="ghost" size="sm" onClick={() => setManaging(e)}>
-                            <Link2 /> Links
+                            <Link2 /> {t.shares.links}
                           </Button>
                         ) : (
                           <>
                             <Button
                               variant="ghost"
                               size="icon"
-                              aria-label="Copy link"
-                              title="Copy link"
-                              onClick={() => copy(linkOf(s), "Link copied")}
+                              aria-label={t.shares.copyLink}
+                              title={t.shares.copyLink}
+                              onClick={() => copy(linkOf(s), t.shares.linkCopied)}
                             >
                               <Copy />
                             </Button>
@@ -163,14 +162,18 @@ export function Shares() {
             </Table>
           </div>
           {pages > 1 && (
-            <nav aria-label="Pages" className="mt-3 flex items-center justify-end gap-2 text-sm text-muted-foreground">
-              <span>
-                {at * PAGE + 1}–{at * PAGE + shown.length} of {all.length}
-              </span>
-              <Button variant="outline" size="icon" aria-label="Previous page" disabled={at === 0} onClick={() => setPage(at - 1)}>
+            <nav aria-label={t.shares.pages} className="mt-3 flex items-center justify-end gap-2 text-sm text-muted-foreground">
+              <span>{t.shares.range(at * PAGE + 1, at * PAGE + shown.length, all.length)}</span>
+              <Button variant="outline" size="icon" aria-label={t.shares.previousPage} disabled={at === 0} onClick={() => setPage(at - 1)}>
                 <ChevronLeft />
               </Button>
-              <Button variant="outline" size="icon" aria-label="Next page" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={t.shares.nextPage}
+                disabled={at >= pages - 1}
+                onClick={() => setPage(at + 1)}
+              >
                 <ChevronRight />
               </Button>
             </nav>
@@ -182,7 +185,7 @@ export function Shares() {
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="break-all">Edit link to {editing && where(editing)}</DialogTitle>
+            <DialogTitle className="break-all">{editing && t.shares.editTitle(where(editing))}</DialogTitle>
           </DialogHeader>
           {editing && <ShareForm share={editing} onDone={() => setEditing(null)} onCancel={() => setEditing(null)} />}
         </DialogContent>
@@ -190,9 +193,9 @@ export function Shares() {
       <Confirm
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title="Delete this link?"
-        description="It stops working at once, for everyone who has it. A new link would be a different address."
-        action="Delete"
+        title={t.shares.deleteTitle}
+        description={t.shares.deleteText}
+        action={t.delete}
         onConfirm={() => deleting && remove.mutate(deleting.id)}
       />
     </>
@@ -219,14 +222,14 @@ function ShortPath({ path }: { path: string }) {
 function Limits({ share: s }: { share: Share }) {
   if (isExpired(s))
     return (
-      <span className="text-destructive" title={`Stopped working ${formatDate(s.expires)}`}>
-        Expired
+      <span className="text-destructive" title={t.shares.stopped(formatDate(s.expires))}>
+        {t.shares.expired}
       </span>
     );
   const items = [
-    s.hasPassword && { icon: Lock, label: "Asks for a password" },
-    s.expires && { icon: Clock, label: `Stops working ${formatDate(s.expires)}` },
-    s.dir && s.listing && { icon: List, label: "Lists files" },
+    s.hasPassword && { icon: Lock, label: t.shares.hasPassword },
+    s.expires && { icon: Clock, label: t.shares.stops(formatDate(s.expires)) },
+    s.dir && s.listing && { icon: List, label: t.shares.listsFiles },
   ].filter((x) => !!x);
   if (!items.length) return <span className="text-muted-foreground">—</span>;
   return (
@@ -257,7 +260,7 @@ function ShareMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="More actions">
+        <Button variant="ghost" size="icon" aria-label={t.shares.moreActions}>
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
@@ -274,24 +277,24 @@ function ShareMenu({
       >
         <DropdownMenuItem asChild>
           <a href={linkOf(s)} target="_blank" rel="noreferrer">
-            <ExternalLink /> Open link
+            <ExternalLink /> {t.shares.openLink}
           </a>
         </DropdownMenuItem>
         {s.viewUrl && (
-          <DropdownMenuItem onSelect={() => copy(s.url, "File link copied")}>
-            <FileDown /> Copy file link
+          <DropdownMenuItem onSelect={() => copy(s.url, t.shares.fileLinkCopied)}>
+            <FileDown /> {t.shares.copyFileLink}
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => (pending.current = onEdit)}>
-          <Pencil /> Edit
+          <Pencil /> {t.edit}
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onSelect={() => (pending.current = onDelete)}>
-          <Trash2 /> Delete
+          <Trash2 /> {t.delete}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => (pending.current = onManage)}>
-          <Link2 /> All links
+          <Link2 /> {t.shares.allLinks}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

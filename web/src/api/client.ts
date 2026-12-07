@@ -1,4 +1,6 @@
 import createClient, { type Middleware } from "openapi-fetch";
+import { t } from "@/i18n";
+import { serverText } from "@/i18n/server";
 import type { components, paths } from "./schema";
 
 export type Me = components["schemas"]["Me"];
@@ -26,7 +28,7 @@ const TOKEN_KEY = `nexus.token.${realm}`;
 // when the tab closes.
 export const token = {
   get: () => sessionStorage.getItem(TOKEN_KEY),
-  set: (t: string) => sessionStorage.setItem(TOKEN_KEY, t),
+  set: (v: string) => sessionStorage.setItem(TOKEN_KEY, v),
   clear: () => sessionStorage.removeItem(TOKEN_KEY),
 };
 
@@ -39,8 +41,8 @@ export const onUnauthorized = () => unauthorized();
 
 const auth: Middleware = {
   onRequest({ request }) {
-    const t = token.get();
-    if (t) request.headers.set("Authorization", `Bearer ${t}`);
+    const stored = token.get();
+    if (stored) request.headers.set("Authorization", `Bearer ${stored}`);
     return request;
   },
   onResponse({ response }) {
@@ -63,13 +65,13 @@ export class ApiError extends Error {
 
 /** The message to show for an RFC 9457 problem from the API. */
 function problemMessage(p: Problem | undefined, status: number): string {
-  if (!p) return `Request failed (${status}).`;
+  if (!p) return t.requestFailed(status);
   // Huma's own validation names the field as a location like body.name.
   const details = (p.errors ?? [])
     .map((e) => (e.location ? `${e.location.replace(/^body\./, "")}: ${e.message}` : e.message))
     .filter(Boolean);
   if (details.length && p.detail === "validation failed") return details.join("; ");
-  return [p.detail || p.title, ...details].filter(Boolean).join(": ");
+  return [serverText(p.detail || p.title || ""), ...details].filter(Boolean).join(": ");
 }
 
 /** Returns the data of an openapi-fetch result, or throws its error. */
@@ -109,7 +111,7 @@ export async function saveName(id: string, name: string): Promise<Account> {
     body: JSON.stringify({ name }),
   });
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(body.message || `Couldn't save (${r.status}).`, r.status);
+  if (!r.ok) throw new ApiError(body.message || t.profile.saveFailed(r.status), r.status);
   return body as Account;
 }
 
@@ -119,7 +121,7 @@ async function pb(path: string, init: RequestInit): Promise<AuthResponse> {
     headers: { "Content-Type": "application/json", ...init.headers },
   });
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(body.message || `Sign-in failed (${r.status}).`, r.status);
+  if (!r.ok) throw new ApiError(body.message || t.signIn.failed(r.status), r.status);
   return body as AuthResponse;
 }
 
@@ -129,7 +131,7 @@ export async function signIn(email: string, password: string): Promise<Account> 
     method: "POST",
     body: JSON.stringify({ identity: email, password }),
   }).catch((e: ApiError) => {
-    throw e.status === 400 ? new ApiError("Wrong email or password.", 400) : e;
+    throw e.status === 400 ? new ApiError(t.signIn.wrong, 400) : e;
   });
   token.set(res.token);
   return res.record;
@@ -137,9 +139,9 @@ export async function signIn(email: string, password: string): Promise<Account> 
 
 /** Swaps the stored token for a fresh one and returns the account; throws if it's no longer good. */
 export async function refresh(): Promise<Account> {
-  const t = token.get();
-  if (!t) throw new ApiError("Not signed in.", 401);
-  const res = await pb("auth-refresh", { method: "POST", headers: { Authorization: t } });
+  const stored = token.get();
+  if (!stored) throw new ApiError(t.signIn.signedOut, 401);
+  const res = await pb("auth-refresh", { method: "POST", headers: { Authorization: stored } });
   token.set(res.token);
   return res.record;
 }

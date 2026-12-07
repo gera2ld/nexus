@@ -1,6 +1,7 @@
 import { Code, Download, ExternalLink, Eye, File } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { viewerText as v } from "@/i18n/viewer";
 import { formatSize, formatTime } from "@/lib/format";
 import { kindOf, looksBinary, OPEN_LIMIT, SNIFF_BYTES, type Kind } from "@/pages/files/kinds";
 
@@ -9,7 +10,7 @@ const Preview = lazy(() => import("@/pages/files/Preview"));
 const TableView = lazy(() => import("@/pages/files/Preview").then((m) => ({ default: m.TableView })));
 
 // Not the app's Loading: that module pulls in the dashboard's sign-in.
-const Loading = () => <p className="text-sm text-muted-foreground">Loading…</p>;
+const Loading = () => <p className="text-sm text-muted-foreground">{v.loading}</p>;
 
 type Info = { name: string; type: string; size?: number; modified?: Date; kind: Kind };
 type Text = { ok: true; text: string } | { ok: false; why: string };
@@ -34,7 +35,7 @@ async function head(): Promise<Info> {
   const known = embedded();
   if (known) return known;
   const r = await fetch(raw, { method: "HEAD" });
-  if (!r.ok) throw new Error(r.status === 404 ? "This link doesn't work anymore." : `The file can't be opened (${r.status}).`);
+  if (!r.ok) throw new Error(r.status === 404 ? v.deadLink : v.cantOpen(r.status));
   const type = r.headers.get("Content-Type") ?? "";
   const lm = r.headers.get("Last-Modified");
   const len = r.headers.get("Content-Length");
@@ -51,15 +52,15 @@ async function head(): Promise<Info> {
 async function loadText(info: Info): Promise<Text> {
   if (info.kind === "unknown" && info.size !== 0) {
     const r = await fetch(raw, { headers: { Range: `bytes=0-${SNIFF_BYTES - 1}` } });
-    if (looksBinary(new Uint8Array(await r.arrayBuffer()))) return { ok: false, why: "There's no preview for this kind of file." };
+    if (looksBinary(new Uint8Array(await r.arrayBuffer()))) return { ok: false, why: v.noPreview };
   }
-  if ((info.size ?? 0) > OPEN_LIMIT) return { ok: false, why: "This file is too large to show here." };
+  if ((info.size ?? 0) > OPEN_LIMIT) return { ok: false, why: v.tooLargeToShow };
   const r = await fetch(raw);
-  if (!r.ok) return { ok: false, why: `The file can't be opened (${r.status}).` };
+  if (!r.ok) return { ok: false, why: v.cantOpen(r.status) };
   try {
     return { ok: true, text: new TextDecoder("utf-8", { fatal: true }).decode(await r.arrayBuffer()) };
   } catch {
-    return { ok: false, why: "This file isn't UTF-8 text, so it can't be shown here." };
+    return { ok: false, why: v.notTextToShow };
   }
 }
 
@@ -93,23 +94,23 @@ export function ShareView() {
           <Button variant="outline" size="sm" onClick={() => setSource(!source)}>
             {source ? (
               <>
-                <Eye /> Preview
+                <Eye /> {v.preview}
               </>
             ) : (
               <>
-                <Code /> Source
+                <Code /> {v.source}
               </>
             )}
           </Button>
         )}
         <Button variant="outline" size="sm" asChild>
           <a href={raw} target="_blank" rel="noreferrer">
-            <ExternalLink /> Raw
+            <ExternalLink /> {v.raw}
           </a>
         </Button>
         <Button size="sm" asChild>
           <a href={raw} download={name}>
-            <Download /> Download
+            <Download /> {v.download}
           </a>
         </Button>
       </header>
@@ -175,7 +176,7 @@ function LargeTable() {
   const [error, setError] = useState("");
   useEffect(() => {
     fetch(raw).then(
-      (r) => (r.ok ? r.blob().then(setData) : setError(`The file can't be opened (${r.status}).`)),
+      (r) => (r.ok ? r.blob().then(setData) : setError(v.cantOpen(r.status))),
       (e: Error) => setError(e.message),
     );
   }, []);
@@ -212,7 +213,7 @@ function TextBody({ info, source, onSource }: { info: Info } & Swap) {
       <div className="m-4 grid place-items-center gap-2 rounded-lg border border-dashed p-12 text-center text-sm text-muted-foreground">
         <File className="size-8" />
         <p>{text.why}</p>
-        <p>Download it to open it.</p>
+        <p>{v.downloadToOpen}</p>
       </div>
     );
   return (

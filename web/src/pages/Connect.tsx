@@ -5,52 +5,46 @@ import { Loading, PageHeader } from "@/components/Layout";
 import { useMe } from "@/hooks/queries";
 import { Plug } from "lucide-react";
 import { Link } from "react-router";
+import { t } from "@/i18n";
 
 /** What to type into sync and WebDAV apps. */
 export function Connect() {
   const me = useMe();
   if (!me.data) return <Loading error={me.error} />;
   const { id, server, email, mounts, calendars, contacts } = me.data;
-  const sync = calendars && contacts ? "Calendars and contacts" : calendars ? "Calendars" : contacts ? "Contacts" : null;
+  const sync = calendars && contacts ? t.connect.both : calendars ? t.calendars : contacts ? t.contacts : null;
   return (
     <>
-      <PageHeader
-        title="Connect apps"
-        icon={Plug}
-        description="What to type into your apps. Every app signs in with your email and an App Password."
-      />
+      <PageHeader title={t.connectApps} icon={Plug} description={t.connect.description} />
       <div className="grid gap-4 md:grid-cols-2">
         {sync && (
           <Card>
             <CardHeader>
               <CardTitle>{sync}</CardTitle>
-              <CardDescription>
-                For Thunderbird, DAVx⁵, {calendars ? "Apple Calendar" : "Apple Contacts"} and the like. They find everything from the server
-                address.
-              </CardDescription>
+              <CardDescription>{t.connect.syncApps(calendars)}</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3 text-sm">
-              <Row label="Server">
-                <CopyField value={server} label="Server address" />
+              <Row label={t.connect.server}>
+                <CopyField value={server} label={t.connect.serverAddress} />
               </Row>
-              <Row label="User name">
-                <CopyField value={email} label="User name" />
+              <Row label={t.connect.userName}>
+                <CopyField value={email} label={t.connect.userName} />
               </Row>
             </CardContent>
           </Card>
         )}
         <Card>
           <CardHeader>
-            <CardTitle>Files</CardTitle>
-            <CardDescription>For Finder, rclone, Windows Explorer and other WebDAV clients.</CardDescription>
+            <CardTitle>{t.files}</CardTitle>
+            <CardDescription>{t.connect.filesApps}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 text-sm">
-            <Row label="Address">
-              <CopyField value={`${server}/dav/files/`} label="Files address" />
+            <Row label={t.connect.address}>
+              <CopyField value={`${server}/dav/files/`} label={t.connect.filesAddress} />
             </Row>
-            <Row label="Mounts">
+            <Row label={t.mounts}>
               {mounts.length === 0 ? (
-                <span className="text-muted-foreground">None yet. An admin adds them.</span>
+                <span className="text-muted-foreground">{t.connect.noMounts}</span>
               ) : (
                 <ul className="flex flex-wrap gap-1.5">
                   {mounts.map((m) => (
@@ -58,7 +52,7 @@ export function Connect() {
                       <Badge variant="secondary" asChild>
                         <Link to={`/files/${id}/${encodeURIComponent(m.name)}/`}>
                           {m.name}
-                          {m.readOnly && <span className="font-normal text-muted-foreground"> · read-only</span>}
+                          {m.readOnly && <span className="font-normal text-muted-foreground"> · {t.readOnlyTag}</span>}
                         </Link>
                       </Badge>
                     </li>

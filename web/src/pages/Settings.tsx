@@ -2,9 +2,11 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { saveName } from "@/api/client";
 import { AccountAvatar, PageHeader, SectionHeader } from "@/components/Layout";
+import { LanguageMenu } from "@/components/LanguageMenu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import { AppPasswords } from "@/pages/AppPasswords";
 
@@ -12,10 +14,14 @@ import { AppPasswords } from "@/pages/AppPasswords";
 export function Settings() {
   return (
     <>
-      <PageHeader title="Settings" />
-      <div className="grid gap-10">
+      <PageHeader title={t.settings} />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
         <section>
           <Profile />
+        </section>
+        <section>
+          <SectionHeader title={t.language} />
+          <LanguageMenu variant="outline" />
         </section>
         <section>
           <AppPasswords />
@@ -40,7 +46,7 @@ function Profile() {
       const a = await saveName(account.id, name.trim());
       setAccount(a);
       setName(a.name ?? "");
-      toast.success("Name saved");
+      toast.success(t.profile.nameSaved);
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -50,10 +56,10 @@ function Profile() {
 
   return (
     <>
-      <SectionHeader title="Profile" />
+      <SectionHeader title={t.profile.title} />
       <div className="grid max-w-lg gap-6">
         <form onSubmit={submit} className="grid gap-2">
-          <Label htmlFor="display-name">Display name</Label>
+          <Label htmlFor="display-name">{t.profile.displayName}</Label>
           <div className="flex gap-2">
             <Input
               id="display-name"
@@ -64,20 +70,20 @@ function Profile() {
               onChange={(e) => setName(e.target.value)}
             />
             <Button type="submit" disabled={!changed || saving}>
-              {saving ? "Saving…" : "Save"}
+              {saving ? t.saving : t.save}
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">Shown in the account menu, and used for your initials.</p>
+          <p className="text-xs text-muted-foreground">{t.profile.displayNameHelp}</p>
         </form>
         <div className="flex items-center gap-4">
           <AccountAvatar account={account} className="size-14 text-base" />
           <p className="text-sm text-muted-foreground">
-            Your picture comes from{" "}
-            <a href="https://www.libravatar.org/" target="_blank" rel="noreferrer" className="underline hover:text-foreground">
-              Libravatar
-            </a>
-            , which also finds pictures set on Gravatar, by your email address ({account.email}). Set or change it there; until then your
-            initials show.
+            {t.profile.picture(
+              <a href="https://www.libravatar.org/" target="_blank" rel="noreferrer" className="underline hover:text-foreground">
+                Libravatar
+              </a>,
+              account.email,
+            )}
           </p>
         </div>
       </div>

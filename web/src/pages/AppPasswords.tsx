@@ -13,11 +13,13 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction, useMe, usePasswords } from "@/hooks/queries";
-import { formatDate, scopeNames } from "@/lib/format";
+import { t } from "@/i18n";
+import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Scope = AppPassword["scopes"][number];
 const allScopes: Scope[] = ["cal", "card", "files"];
+const scopeNames: Record<Scope, string> = { cal: t.calendars, card: t.contacts, files: t.files };
 type Values = { label: string; scopes: Scope[]; paths: string[] };
 
 export function AppPasswords() {
@@ -40,13 +42,13 @@ export function AppPasswords() {
   const update = useAction(
     ({ id, ...body }: Values & { id: string }) => unwrap(api.PATCH("/app-passwords/{id}", { params: { path: { id } }, body })),
     ["app-passwords"],
-    "App Password saved",
+    t.passwords.saved,
     true,
   );
   const revoke = useAction(
     (id: string) => unwrap(api.POST("/app-passwords/{id}/revoke", { params: { path: { id } } })),
     ["app-passwords"],
-    "App Password revoked",
+    t.passwords.revoked,
   );
 
   if (!list.data) return <Loading error={list.error} />;
@@ -56,33 +58,30 @@ export function AppPasswords() {
 
   return (
     <>
-      <SectionHeader
-        title="App Passwords"
-        description="Each app or device gets its own password, limited to what it needs. Revoking one stops only that app."
-      >
+      <SectionHeader title={t.appPasswords} description={t.passwords.description}>
         <Button
           onClick={() => {
             create.reset();
             setCreating(true);
           }}
         >
-          <Plus /> New App Password
+          <Plus /> {t.passwords.new}
         </Button>
       </SectionHeader>
 
       {shown.length === 0 ? (
         <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {revoked.length ? "No active App Passwords." : "No App Passwords yet. Create one for each app you connect."}
+          {revoked.length ? t.passwords.noneActive : t.passwords.none}
         </p>
       ) : (
         <div className="rounded-lg border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Can use</TableHead>
-                <TableHead className="hidden md:table-cell">Created</TableHead>
-                <TableHead className="hidden md:table-cell">Last used</TableHead>
+                <TableHead>{t.name}</TableHead>
+                <TableHead>{t.passwords.canUse}</TableHead>
+                <TableHead className="hidden md:table-cell">{t.passwords.created}</TableHead>
+                <TableHead className="hidden md:table-cell">{t.passwords.lastUsed}</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -93,7 +92,7 @@ export function AppPasswords() {
                     {p.label}
                     {p.revokedAt && (
                       <Badge variant="outline" className="ml-2">
-                        Revoked
+                        {t.passwords.revokedTag}
                       </Badge>
                     )}
                   </TableCell>
@@ -104,16 +103,18 @@ export function AppPasswords() {
                           key={s}
                           variant="secondary"
                           className={cn(off.includes(s) && "text-muted-foreground line-through")}
-                          title={off.includes(s) ? "Turned off for your account by an admin" : undefined}
+                          title={off.includes(s) ? t.passwords.serviceOff : undefined}
                         >
                           {scopeNames[s]}
                         </Badge>
                       ))}
                     </div>
-                    {p.paths.length > 0 && <div className="mt-1 font-mono text-xs text-muted-foreground">only {p.paths.join(", ")}</div>}
+                    {p.paths.length > 0 && (
+                      <div className="mt-1 font-mono text-xs text-muted-foreground">{t.passwords.only(p.paths.join(", "))}</div>
+                    )}
                   </TableCell>
                   <TableCell className="hidden md:table-cell">{formatDate(p.created)}</TableCell>
-                  <TableCell className="hidden md:table-cell">{p.lastUsedAt ? formatDate(p.lastUsedAt) : "Never"}</TableCell>
+                  <TableCell className="hidden md:table-cell">{p.lastUsedAt ? formatDate(p.lastUsedAt) : t.never}</TableCell>
                   <TableCell className="text-right whitespace-nowrap">
                     {!p.revokedAt && (
                       <>
@@ -125,10 +126,10 @@ export function AppPasswords() {
                             setEditing(p);
                           }}
                         >
-                          Edit
+                          {t.edit}
                         </Button>
                         <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setRevoking(p)}>
-                          Revoke
+                          {t.passwords.revoke}
                         </Button>
                       </>
                     )}
@@ -141,7 +142,7 @@ export function AppPasswords() {
       )}
       {revoked.length > 0 && (
         <Button variant="link" className="mt-2 px-0" onClick={() => setShowRevoked(!showRevoked)}>
-          {showRevoked ? "Hide" : "Show"} {revoked.length} revoked
+          {showRevoked ? t.passwords.hideRevoked(revoked.length) : t.passwords.showRevoked(revoked.length)}
         </Button>
       )}
 
@@ -149,8 +150,8 @@ export function AppPasswords() {
         key={creating ? "new" : "closed"}
         open={creating}
         onOpenChange={setCreating}
-        title="New App Password"
-        submit="Create"
+        title={t.passwords.new}
+        submit={t.create}
         busy={create.isPending}
         error={create.error?.message}
         off={off}
@@ -169,9 +170,9 @@ export function AppPasswords() {
           key={editing.id}
           open
           onOpenChange={(o) => !o && setEditing(null)}
-          title={`Edit ${editing.label}`}
-          description="Changes apply at once. The password itself stays the same."
-          submit="Save"
+          title={t.editNamed(editing.label)}
+          description={t.passwords.editText}
+          submit={t.save}
           busy={update.isPending}
           error={update.error?.message}
           off={off}
@@ -182,30 +183,30 @@ export function AppPasswords() {
       <Confirm
         open={!!revoking}
         onOpenChange={(o) => !o && setRevoking(null)}
-        title={`Revoke ${revoking?.label}?`}
-        description="Apps using this password stop syncing at once. This can't be undone; create a new one to reconnect."
-        action="Revoke"
+        title={t.passwords.revokeTitle(revoking?.label ?? "")}
+        description={t.passwords.revokeText}
+        action={t.passwords.revoke}
         onConfirm={() => revoking && revoke.mutate(revoking.id)}
       />
       <Dialog open={!!created} onOpenChange={(o) => !o && setCreated(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{created?.label} is ready</DialogTitle>
-            <DialogDescription>Copy the password into the app now. It won't be shown again.</DialogDescription>
+            <DialogTitle>{t.passwords.ready(created?.label ?? "")}</DialogTitle>
+            <DialogDescription>{t.passwords.readyText}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 text-sm">
-            <Field label="Server">
-              <CopyField value={me.data?.server ?? ""} label="Server address" />
+            <Field label={t.connect.server}>
+              <CopyField value={me.data?.server ?? ""} label={t.connect.serverAddress} />
             </Field>
-            <Field label="User name">
-              <CopyField value={me.data?.email ?? ""} label="User name" />
+            <Field label={t.connect.userName}>
+              <CopyField value={me.data?.email ?? ""} label={t.connect.userName} />
             </Field>
-            <Field label="Password">
-              <CopyField value={created?.secret ?? ""} label="Password" />
+            <Field label={t.password}>
+              <CopyField value={created?.secret ?? ""} label={t.password} />
             </Field>
           </div>
           <DialogFooter>
-            <Button onClick={() => setCreated(null)}>Done</Button>
+            <Button onClick={() => setCreated(null)}>{t.done}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -257,19 +258,19 @@ function PasswordForm(props: {
             {props.description && <DialogDescription>{props.description}</DialogDescription>}
           </DialogHeader>
           <div className="grid gap-2">
-            <Label htmlFor="pw-label">Name</Label>
+            <Label htmlFor="pw-label">{t.name}</Label>
             <Input
               id="pw-label"
               name="label"
               defaultValue={props.initial.label}
-              placeholder="e.g. Phone, Laptop Thunderbird"
+              placeholder={t.passwords.namePlaceholder}
               required
               maxLength={100}
               autoFocus
             />
           </div>
           <fieldset className="grid gap-2">
-            <legend className="mb-2 text-sm font-medium">Can use</legend>
+            <legend className="mb-2 text-sm font-medium">{t.passwords.canUse}</legend>
             {allScopes
               .filter((s) => !props.off.includes(s) || props.initial.scopes.includes(s))
               .map((s) => (
@@ -283,7 +284,7 @@ function PasswordForm(props: {
               ))}
           </fieldset>
           <div className="grid gap-2">
-            <Label htmlFor="pw-paths">Only these paths (optional)</Label>
+            <Label htmlFor="pw-paths">{t.passwords.paths}</Label>
             <Textarea
               id="pw-paths"
               name="paths"
@@ -292,10 +293,7 @@ function PasswordForm(props: {
               className="font-mono text-sm"
               rows={3}
             />
-            <p className="text-xs text-muted-foreground">
-              One per line, under /files/, /calendars/ or /contacts/. A /dav prefix is removed. Leave empty to allow everything the boxes
-              above allow.
-            </p>
+            <p className="text-xs text-muted-foreground">{t.passwords.pathsHelp}</p>
           </div>
           {props.error && (
             <p role="alert" className="text-sm text-destructive">
@@ -304,7 +302,7 @@ function PasswordForm(props: {
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => props.onOpenChange(false)}>
-              Cancel
+              {t.cancel}
             </Button>
             <Button type="submit" disabled={props.busy || scopes.length === 0}>
               {props.submit}

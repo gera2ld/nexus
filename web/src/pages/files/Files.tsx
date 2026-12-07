@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useMe } from "@/hooks/queries";
+import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import { formatSize, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -79,7 +80,7 @@ function ResizeHandle({ width, onChange }: { width: number; onChange: (w: number
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize the file tree"
+      aria-label={t.file.resizeTree}
       aria-valuenow={width}
       aria-valuemin={160}
       tabIndex={0}
@@ -179,7 +180,7 @@ function Tree({ current }: { current: string }) {
   const [filter, setFilter] = useState("");
   const filtered = useFiltered(filter);
   return (
-    <nav aria-label="Mounts, folders and files" className="flex min-h-0 flex-1 flex-col text-sm">
+    <nav aria-label={t.file.tree} className="flex min-h-0 flex-1 flex-col text-sm">
       {/* The filter and the Files link stay put; only the tree scrolls. */}
       <div className="relative mb-2 shrink-0">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -188,8 +189,8 @@ function Tree({ current }: { current: string }) {
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && setFilter("")}
-          placeholder="Filter open folders"
-          aria-label="Filter the names in open folders"
+          placeholder={t.file.filter}
+          aria-label={t.file.filterLabel}
           className="h-8 pl-8"
         />
       </div>
@@ -197,7 +198,7 @@ function Tree({ current }: { current: string }) {
         to={link("/")}
         className={cn("block shrink-0 rounded-md px-2 py-1 font-medium hover:bg-accent", current === "/" && "bg-accent")}
       >
-        Files
+        {t.files}
       </Link>
       {/* Names are never cut short; long ones scroll sideways. */}
       <div className="relative mt-1 min-h-0 flex-1 overflow-auto">
@@ -206,7 +207,7 @@ function Tree({ current }: { current: string }) {
             <TreeNode key={m.path} entry={m} current={current} depth={0} filtered={filtered} />
           ))}
         </ul>
-        {filtered && !filtered.any && <p className="px-2 py-1 text-muted-foreground">No matches in loaded folders.</p>}
+        {filtered && !filtered.any && <p className="px-2 py-1 text-muted-foreground">{t.file.noMatches}</p>}
       </div>
     </nav>
   );
@@ -241,7 +242,7 @@ function TreeNode({ entry, current, depth, filtered }: { entry: Entry; current: 
           <button
             type="button"
             className="grid size-6 shrink-0 place-items-center text-muted-foreground"
-            aria-label={expanded ? `Collapse ${entry.name}` : `Expand ${entry.name}`}
+            aria-label={expanded ? t.file.collapse(entry.name) : t.file.expand(entry.name)}
             aria-expanded={expanded}
             disabled={forced}
             onClick={() => setOpen(!open)}
@@ -357,7 +358,7 @@ export function FolderView({ path }: { path: string }) {
         if (f) files.push(f);
       }
     }
-    if (folders) toast.error("Folders can't be uploaded yet; drop the files inside them instead.");
+    if (folders) toast.error(t.file.noFolderUpload);
     addFiles(files);
   };
 
@@ -398,41 +399,39 @@ export function FolderView({ path }: { path: string }) {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Clear selection"
-                title="Clear selection"
+                aria-label={t.file.clearSelection}
+                title={t.file.clearSelection}
                 onClick={() => setSelected(new Set())}
               >
                 <X />
               </Button>
-              {chosen.length} selected
+              {t.file.selected(chosen.length)}
             </span>
             <div className="flex gap-2">
               <Button
                 variant="outline"
                 size="sm"
-                title={readOnly ? "Copy" : "Move or copy"}
+                title={readOnly ? t.copyOnly : t.moveOrCopy}
                 onClick={() => setDialog({ kind: "transfer", entries: chosen })}
               >
-                <FolderInput /> <span className="max-sm:sr-only">{readOnly ? "Copy" : "Move or copy"}</span>
+                <FolderInput /> <span className="max-sm:sr-only">{readOnly ? t.copyOnly : t.moveOrCopy}</span>
               </Button>
               {!readOnly && (
                 <Button
                   variant="outline"
                   size="sm"
-                  title="Delete"
+                  title={t.delete}
                   className="text-destructive"
                   onClick={() => setDialog({ kind: "delete", entries: chosen })}
                 >
-                  <Trash2 /> <span className="max-sm:sr-only">Delete</span>
+                  <Trash2 /> <span className="max-sm:sr-only">{t.delete}</span>
                 </Button>
               )}
             </div>
           </>
         ) : (
           <>
-            <span className="text-sm text-muted-foreground tabular-nums">
-              {q.data && `${entries.length} ${entries.length === 1 ? "item" : "items"}`}
-            </span>
+            <span className="text-sm text-muted-foreground tabular-nums">{q.data && t.file.itemCount(entries.length)}</span>
             {/* Phones show the buttons as icons, so they stay on the count's line. */}
             <div className="flex gap-2">
               {/* A mount itself can't be shared, only what's in it. */}
@@ -440,19 +439,19 @@ export function FolderView({ path }: { path: string }) {
                 <Button
                   variant="outline"
                   size="sm"
-                  title="Share"
+                  title={t.share}
                   onClick={() => setDialog({ kind: "share", entry: { path, name: path.split("/").at(-2)!, dir: true } })}
                 >
-                  <Link2 /> <span className="max-sm:sr-only">Share</span>
+                  <Link2 /> <span className="max-sm:sr-only">{t.share}</span>
                 </Button>
               )}
               {!readOnly && (
                 <>
-                  <Button variant="outline" size="sm" title="New folder" onClick={() => setDialog({ kind: "mkdir" })}>
-                    <FolderPlus /> <span className="max-sm:sr-only">New folder</span>
+                  <Button variant="outline" size="sm" title={t.newFolder} onClick={() => setDialog({ kind: "mkdir" })}>
+                    <FolderPlus /> <span className="max-sm:sr-only">{t.newFolder}</span>
                   </Button>
-                  <Button size="sm" title="Upload" onClick={() => picker.current?.click()}>
-                    <Upload /> <span className="max-sm:sr-only">Upload</span>
+                  <Button size="sm" title={t.upload} onClick={() => picker.current?.click()}>
+                    <Upload /> <span className="max-sm:sr-only">{t.upload}</span>
                   </Button>
                 </>
               )}
@@ -482,11 +481,7 @@ export function FolderView({ path }: { path: string }) {
         </p>
       ) : entries.length === 0 ? (
         <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-          {top
-            ? "No mounts yet. An admin adds them."
-            : readOnly
-              ? "This folder is empty."
-              : "This folder is empty. Drop files here or use Upload."}
+          {top ? t.file.noMounts : readOnly ? t.file.empty : t.file.emptyDrop}
         </div>
       ) : (
         // The rows scroll in the table's own box, under its column names.
@@ -497,15 +492,15 @@ export function FolderView({ path }: { path: string }) {
                 {!top && (
                   <TableHead className="w-10">
                     <Checkbox
-                      aria-label="Select all"
+                      aria-label={t.file.selectAll}
                       checked={chosen.length === entries.length ? true : chosen.length ? "indeterminate" : false}
                       onCheckedChange={(on) => setSelected(on === true ? new Set(entries.map((e) => e.path)) : new Set())}
                     />
                   </TableHead>
                 )}
-                <TableHead>Name</TableHead>
-                <TableHead className="hidden w-24 text-right sm:table-cell">Size</TableHead>
-                <TableHead className="hidden w-44 lg:table-cell">Modified</TableHead>
+                <TableHead>{t.name}</TableHead>
+                <TableHead className="hidden w-24 text-right sm:table-cell">{t.file.size}</TableHead>
+                <TableHead className="hidden w-44 lg:table-cell">{t.file.modified}</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
@@ -515,7 +510,7 @@ export function FolderView({ path }: { path: string }) {
                   {!top && (
                     <TableCell>
                       <Checkbox
-                        aria-label={`Select ${e.name}`}
+                        aria-label={t.file.select(e.name)}
                         checked={selected.has(e.path)}
                         onCheckedChange={(on) => toggle(e.path, on === true)}
                       />
@@ -526,13 +521,13 @@ export function FolderView({ path }: { path: string }) {
                       <Link to={link(e.path)} className="flex min-w-0 items-center gap-2 hover:underline">
                         <EntryIcon entry={e} className="size-4 shrink-0 text-muted-foreground" />
                         <span className="truncate">{e.name}</span>
-                        {top && mountInfo(e.name)?.readOnly && <Badge variant="secondary">read-only</Badge>}
+                        {top && mountInfo(e.name)?.readOnly && <Badge variant="secondary">{t.readOnlyTag}</Badge>}
                       </Link>
                       {shared.has(e.path) && (
                         <button
                           type="button"
                           className="grid size-6 shrink-0 place-items-center rounded-md hover:bg-accent"
-                          title="Shared: manage its links"
+                          title={t.file.manageLinks}
                           onClick={() => setDialog({ kind: "share", entry: e })}
                         >
                           <SharedIcon />
@@ -557,8 +552,8 @@ export function FolderView({ path }: { path: string }) {
       {dialog?.kind === "share" && <ShareDialog entry={dialog.entry} onClose={() => setDialog(null)} />}
       {dialog?.kind === "mkdir" && (
         <NameDialog
-          title="New folder"
-          action="Create"
+          title={t.newFolder}
+          action={t.create}
           taken={entries.map((e) => e.name)}
           onClose={() => setDialog(null)}
           onSubmit={async (name) => {
@@ -580,7 +575,7 @@ export function FolderView({ path }: { path: string }) {
             void runAll(
               targets,
               (e) => transfer(method, e.path, dest + e.name + (e.dir ? "/" : "")),
-              `${kind === "move" ? "Moved" : "Copied"} to ${dest}`,
+              t.file[kind === "move" ? "movedTo" : "copiedTo"](dest),
             );
           }}
         />
@@ -590,33 +585,29 @@ export function FolderView({ path }: { path: string }) {
         onOpenChange={(o) => !o && setDialog(null)}
         title={
           dialog?.kind === "delete" && dialog.entries.length === 1
-            ? `Delete ${dialog.entries[0].name}?`
-            : `Delete ${dialog?.kind === "delete" ? dialog.entries.length : 0} items?`
+            ? t.deleteNamed(dialog.entries[0].name)
+            : t.file.deleteMany(dialog?.kind === "delete" ? dialog.entries.length : 0)
         }
-        description={
-          dialog?.kind === "delete" && dialog.entries.some((e) => e.dir)
-            ? "Folders are deleted with everything in them. This can't be undone."
-            : "This can't be undone."
-        }
-        action="Delete"
-        onConfirm={() => dialog?.kind === "delete" && void runAll(dialog.entries, (e) => remove(e.path), "Deleted")}
+        description={dialog?.kind === "delete" && dialog.entries.some((e) => e.dir) ? t.file.deleteFolderText : t.file.deleteText}
+        action={t.delete}
+        onConfirm={() => dialog?.kind === "delete" && void runAll(dialog.entries, (e) => remove(e.path), t.deleted)}
       />
       <Confirm
         open={dialog?.kind === "replace"}
         onOpenChange={(o) => !o && setDialog(null)}
         title={
           dialog?.kind === "replace" && dialog.names.length === 1
-            ? `Replace ${dialog.names[0]}?`
-            : `Replace ${dialog?.kind === "replace" ? dialog.names.length : 0} files?`
+            ? t.file.replaceOne(dialog.names[0])
+            : t.file.replaceMany(dialog?.kind === "replace" ? dialog.names.length : 0)
         }
         description={
           dialog?.kind === "replace" ? (
             <>
-              Files with these names are already here and will be overwritten: <span className="break-all">{dialog.names.join(", ")}</span>
+              {t.file.replaceText} <span className="break-all">{dialog.names.join(", ")}</span>
             </>
           ) : null
         }
-        action="Replace"
+        action={t.file.replace}
         onConfirm={() => dialog?.kind === "replace" && void startUploads(dialog.files)}
       />
     </div>
@@ -628,10 +619,10 @@ function Uploads({ items, onClear }: { items: Upload[]; onClear: () => void }) {
   return (
     <div className="mb-3 max-h-40 shrink-0 overflow-y-auto rounded-md border px-3 py-2 text-sm">
       <div className="mb-1 flex items-center justify-between">
-        <span className="font-medium">Uploads</span>
+        <span className="font-medium">{t.file.uploads}</span>
         {finished && (
           <Button variant="ghost" size="xs" onClick={onClear}>
-            Clear
+            {t.file.clear}
           </Button>
         )}
       </div>
@@ -641,7 +632,7 @@ function Uploads({ items, onClear }: { items: Upload[]; onClear: () => void }) {
             <div className="flex justify-between gap-2">
               <span className="truncate">{u.name}</span>
               <span className={cn("shrink-0 tabular-nums", u.error ? "text-destructive" : "text-muted-foreground")}>
-                {u.error ? "Failed" : u.done ? "Done" : `${Math.round(u.progress * 100)}%`}
+                {u.error ? t.file.failed : u.done ? t.done : `${Math.round(u.progress * 100)}%`}
               </span>
             </div>
             {u.error ? (
@@ -650,7 +641,7 @@ function Uploads({ items, onClear }: { items: Upload[]; onClear: () => void }) {
               !u.done && (
                 <progress
                   value={u.progress}
-                  aria-label={`Uploading ${u.name}`}
+                  aria-label={t.file.uploading(u.name)}
                   className="block h-1 w-full appearance-none overflow-hidden rounded bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary"
                 />
               )
@@ -667,7 +658,7 @@ function SharedIcon() {
   return (
     <>
       <Link2 aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="sr-only">(shared)</span>
+      <span className="sr-only">{t.file.shared}</span>
     </>
   );
 }

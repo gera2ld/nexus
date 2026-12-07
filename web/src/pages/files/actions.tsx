@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMe } from "@/hooks/queries";
+import { t } from "@/i18n";
 import { Crumbs, EntryIcon, useFilesLink, useListing, useReadOnly } from "./common";
 import { ShareDialog } from "./ShareDialog";
 
@@ -73,8 +74,8 @@ export function EntryMenu({
       {dialog === "share" && <ShareDialog entry={e} onClose={close} />}
       {dialog === "rename" && (
         <NameDialog
-          title={`Rename ${e.name}`}
-          action="Rename"
+          title={t.file.renameTitle(e.name)}
+          action={t.rename}
           initial={e.name}
           taken={(siblings.data ?? []).map((s) => s.name).filter((n) => n !== e.name)}
           onClose={close}
@@ -99,7 +100,7 @@ export function EntryMenu({
               () => {
                 if (kind === "move") done(to);
                 else void qc.invalidateQueries({ queryKey: ["dav"] });
-                toast.success(`${kind === "move" ? "Moved" : "Copied"} to ${dest}`);
+                toast.success(t.file[kind === "move" ? "movedTo" : "copiedTo"](dest));
               },
               (err: Error) => toast.error(err.message),
             );
@@ -109,14 +110,14 @@ export function EntryMenu({
       <Confirm
         open={dialog === "delete"}
         onOpenChange={(o) => !o && close()}
-        title={`Delete ${e.name}?`}
-        description={e.dir ? "Folders are deleted with everything in them. This can't be undone." : "This can't be undone."}
-        action="Delete"
+        title={t.deleteNamed(e.name)}
+        description={e.dir ? t.file.deleteFolderText : t.file.deleteText}
+        action={t.delete}
         onConfirm={() =>
           remove(e.path).then(
             () => {
               done();
-              toast.success("Deleted");
+              toast.success(t.deleted);
             },
             (err: Error) => toast.error(err.message),
           )
@@ -146,7 +147,7 @@ function RowMenu(props: {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant={props.onPage ? "outline" : "ghost"} size={props.size} aria-label={`Actions for ${e.name}`}>
+        <Button variant={props.onPage ? "outline" : "ghost"} size={props.size} aria-label={t.file.actionsFor(e.name)}>
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
@@ -165,7 +166,7 @@ function RowMenu(props: {
           <>
             <DropdownMenuItem asChild>
               <a href={rawPath(e.path)} target="_blank" rel="noreferrer">
-                <ExternalLink /> Raw
+                <ExternalLink /> {t.raw}
               </a>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -174,22 +175,22 @@ function RowMenu(props: {
         {!props.onPage && (
           <>
             <DropdownMenuItem onSelect={dialog(props.onShare)}>
-              <Link2 /> Share
+              <Link2 /> {t.share}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
         )}
         {!readOnly && (
           <DropdownMenuItem onSelect={dialog(props.onRename)}>
-            <Pencil /> Rename
+            <Pencil /> {t.rename}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={dialog(props.onTransfer)}>
-          <FolderInput /> {readOnly ? "Copy" : "Move or copy"}
+          <FolderInput /> {readOnly ? t.copyOnly : t.moveOrCopy}
         </DropdownMenuItem>
         {!readOnly && (
           <DropdownMenuItem variant="destructive" onSelect={dialog(props.onDelete)}>
-            <Trash2 /> Delete
+            <Trash2 /> {t.delete}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>
@@ -212,7 +213,7 @@ export function NameDialog(props: {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const n = name.trim();
-    const bad = badName(n) || (props.taken.includes(n) ? "Something with that name is already here." : "");
+    const bad = badName(n) || (props.taken.includes(n) ? t.file.nameTaken : "");
     if (bad) return setError(bad);
     setBusy(true);
     try {
@@ -240,7 +241,7 @@ export function NameDialog(props: {
             <DialogTitle>{props.title}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-2">
-            <Label htmlFor="name">Name</Label>
+            <Label htmlFor="name">{t.name}</Label>
             <Input
               id="name"
               ref={input}
@@ -255,7 +256,7 @@ export function NameDialog(props: {
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={props.onClose}>
-              Cancel
+              {t.cancel}
             </Button>
             <Button type="submit" disabled={busy}>
               {props.action}
@@ -286,21 +287,27 @@ export function DestinationDialog(props: {
   const readOnly = !mountOf(at) || !!me.data?.mounts.find((m) => m.name === mountOf(at))?.readOnly;
   // A folder can't go inside itself, and nothing goes onto itself.
   const blocked = readOnly || at === props.from || props.entries.some((e) => e.dir && at.startsWith(e.path));
-  const what = props.entries.length === 1 ? props.entries[0].name : `${props.entries.length} items`;
+  const n = props.entries.length;
+  const name = props.entries[0].name;
+  const title = props.canMove
+    ? n === 1
+      ? t.file.moveOrCopyOne(name)
+      : t.file.moveOrCopyMany(n)
+    : n === 1
+      ? t.file.copyOne(name)
+      : t.file.copyMany(n);
   return (
     <Dialog open onOpenChange={(o) => !o && props.onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="break-all">
-            {props.canMove ? "Move or copy" : "Copy"} {what}
-          </DialogTitle>
-          <DialogDescription>Choose a folder.</DialogDescription>
+          <DialogTitle className="break-all">{title}</DialogTitle>
+          <DialogDescription>{t.file.chooseFolder}</DialogDescription>
         </DialogHeader>
         {/* Every folder above is a step back up. */}
         <Crumbs path={at} onPick={setAt} tail={0} />
         <div className="h-72 overflow-y-auto rounded-md border">
           {q.isPending ? (
-            <p className="p-4 text-sm text-muted-foreground">Listing…</p>
+            <p className="p-4 text-sm text-muted-foreground">{t.listing}</p>
           ) : q.error ? (
             <p className="p-4 text-sm text-destructive">{q.error.message}</p>
           ) : (
@@ -319,21 +326,21 @@ export function DestinationDialog(props: {
                     </button>
                   </li>
                 ))}
-              {q.data.every((e) => !e.dir) && <li className="p-4 text-muted-foreground">No folders here.</li>}
+              {q.data.every((e) => !e.dir) && <li className="p-4 text-muted-foreground">{t.file.noFolders}</li>}
             </ul>
           )}
         </div>
-        {readOnly && at !== "/" && <p className="text-sm text-muted-foreground">This mount is read-only.</p>}
+        {readOnly && at !== "/" && <p className="text-sm text-muted-foreground">{t.file.mountReadOnly}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={props.onClose}>
-            Cancel
+            {t.cancel}
           </Button>
           <Button variant={props.canMove ? "outline" : "default"} disabled={blocked} onClick={() => props.onPick("copy", at)}>
-            Copy here
+            {t.file.copyHere}
           </Button>
           {props.canMove && (
             <Button disabled={blocked} onClick={() => props.onPick("move", at)}>
-              Move here
+              {t.file.moveHere}
             </Button>
           )}
         </DialogFooter>

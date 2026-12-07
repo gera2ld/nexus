@@ -17,6 +17,7 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
 | Files page | `/files/{uid}/…` mirrors the raw `/dav/files/{uid}/…`; the two never redirect to each other |
 | Published folders | Share links at `/s/{token}/…` on the main domain, sandboxed without `allow-same-origin` (§5). No subdomains |
 | Editor | Monaco for every text file, loaded only when a file is opened; markdown and HTML open rendered, CSV and TSV as a table, with a toggle to the source |
+| Languages | One typed text file per language, bundled, with no i18n library; English sets the shape, so a missing text fails the type check (§3) |
 | Deferred | Thumbnails, search, large-file and folder uploads |
 
 ## 2. Signing in
@@ -54,6 +55,15 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
   own option list, with sensitive options as write-only fields; "Browse"
   lists the account to test the connection and doubles as the mount's path
   picker. Users, logs and backups stay in the PocketBase admin UI.
+- **Language:** the browser's preference, else English, unless one is
+  chosen in the language menu. Addresses are the same in every language, so
+  a link opens in its reader's. The choice is a cookie rather than
+  `localStorage`, so the share pages the server writes follow it too.
+  Changing it reloads the page, which lets texts be plain constants. To add
+  a language, add it to `web/src/i18n/lang.ts` and `internal/share/lang.go`;
+  the type check and a test name what's missing. API messages stay English
+  for other clients, and the app translates the ones people meet. rclone's
+  option help, Monaco and the table viewer keep their own language.
 - Saves go through the same record hooks as the PocketBase admin UI, so
   option checks, secret encryption and change-log cleanup live in one place.
 

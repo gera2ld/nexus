@@ -13,30 +13,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction, useCollections, type Kind } from "@/hooks/queries";
+import { t } from "@/i18n";
 
 type Component = "VEVENT" | "VTODO";
 type Values = { name: string; description: string; color: string; components: Component[] };
 
-const text = {
-  calendars: {
-    title: "Calendars",
-    icon: CalendarDays,
-    description: "Apps find new calendars on their next sync. Deleting one here removes it from every app.",
-    noun: "calendar",
-    items: (n: number, c?: string[]) => {
-      const [one, many] =
-        c?.length === 1 ? (c[0] === "VEVENT" ? ["event", "events"] : ["task", "tasks"]) : ["event or task", "events and tasks"];
-      return `${n} ${n === 1 ? one : many}`;
-    },
-  },
-  addressbooks: {
-    title: "Contacts",
-    icon: Contact,
-    description: "Address books. Apps find new ones on their next sync. Deleting one here removes it from every app.",
-    noun: "address book",
-    items: (n: number, _c?: string[]) => (n === 1 ? "1 contact" : `${n} contacts`),
-  },
-};
+const icons = { calendars: CalendarDays, addressbooks: Contact };
+
+/** The one thing a calendar holds, if it holds only one. */
+const only = (c: Collection) => (c.components?.length === 1 ? (c.components[0] as Component) : undefined);
 
 // The typed client needs literal paths, so each call picks its own.
 const calls = {
@@ -61,25 +46,25 @@ const calls = {
 };
 
 export function Collections({ kind }: { kind: Kind }) {
-  const t = text[kind];
+  const tc = t.collections[kind];
   const list = useCollections(kind);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Collection | null>(null);
 
-  const create = useAction((v: Values) => calls.create(kind, v), [kind], `${cap(t.noun)} created`);
-  const update = useAction(({ slug, v }: { slug: string; v: Values }) => calls.update(kind, slug, v), [kind], "Saved");
-  const remove = useAction((slug: string) => calls.remove(kind, slug), [kind], `${cap(t.noun)} deleted`);
+  const create = useAction((v: Values) => calls.create(kind, v), [kind], tc.created);
+  const update = useAction(({ slug, v }: { slug: string; v: Values }) => calls.update(kind, slug, v), [kind], t.saved);
+  const remove = useAction((slug: string) => calls.remove(kind, slug), [kind], tc.deleted);
 
   if (!list.data) return <Loading error={list.error} />;
   return (
     <>
-      <PageHeader title={t.title} icon={t.icon} description={t.description}>
+      <PageHeader title={tc.title} icon={icons[kind]} description={tc.description}>
         <Button onClick={() => setCreating(true)}>
-          <Plus /> New {t.noun}
+          <Plus /> {tc.new}
         </Button>
       </PageHeader>
       {list.data.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">No {t.noun}s.</p>
+        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{tc.none}</p>
       ) : (
         <div className="grid gap-3">
           {list.data.map((c) => (
@@ -96,34 +81,30 @@ export function Collections({ kind }: { kind: Kind }) {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <span className="font-medium break-words">{c.name || c.slug}</span>
-                      <span className="text-sm text-muted-foreground">{t.items(c.items, c.components)}</span>
-                      {c.components?.length === 1 && (
-                        <Badge variant="secondary">{c.components[0] === "VEVENT" ? "Events only" : "Tasks only"}</Badge>
+                      <span className="text-sm text-muted-foreground">{tc.items(c.items, only(c))}</span>
+                      {only(c) && (
+                        <Badge variant="secondary">{only(c) === "VEVENT" ? t.collections.eventsOnly : t.collections.tasksOnly}</Badge>
                       )}
                     </div>
                     {c.description && <p className="mt-0.5 text-sm text-muted-foreground">{c.description}</p>}
                   </div>
                   <div className="-my-1 -mr-2 flex shrink-0">
-                    <Button variant="ghost" size="icon-sm" aria-label={`Edit ${c.name || c.slug}`} onClick={() => setEditing(c)}>
+                    <Button variant="ghost" size="icon-sm" aria-label={t.editNamed(c.name || c.slug)} onClick={() => setEditing(c)}>
                       <Pencil />
                     </Button>
                     <ConfirmPopover
-                      title={`Delete ${c.name || c.slug}?`}
-                      description={
-                        c.items
-                          ? `This deletes the ${t.noun} and the ${t.items(c.items, c.components)} in it, on the server and in every app that syncs it. It can't be undone.`
-                          : `The ${t.noun} is empty. It goes from the server and from every app that syncs it.`
-                      }
-                      action="Delete"
+                      title={t.deleteNamed(c.name || c.slug)}
+                      description={c.items ? tc.deleteText(c.items, only(c)) : tc.deleteEmpty}
+                      action={t.delete}
                       onConfirm={() => remove.mutate(c.slug)}
                     >
-                      <Button variant="ghost" size="icon-sm" className="text-destructive" aria-label={`Delete ${c.name || c.slug}`}>
+                      <Button variant="ghost" size="icon-sm" className="text-destructive" aria-label={t.deleteLabel(c.name || c.slug)}>
                         <Trash2 />
                       </Button>
                     </ConfirmPopover>
                   </div>
                 </div>
-                <CopyField value={c.url} label="Address" block />
+                <CopyField value={c.url} label={t.connect.address} block />
               </CardContent>
             </Card>
           ))}
@@ -135,8 +116,8 @@ export function Collections({ kind }: { kind: Kind }) {
         kind={kind}
         open={creating}
         onOpenChange={setCreating}
-        title={`New ${t.noun}`}
-        submit="Create"
+        title={tc.new}
+        submit={t.create}
         busy={create.isPending}
         initial={{ name: "", description: "", color: kind === "calendars" ? "#3b82f6" : "", components: ["VEVENT", "VTODO"] }}
         onSubmit={(v) => create.mutate(v, { onSuccess: () => setCreating(false) })}
@@ -147,8 +128,8 @@ export function Collections({ kind }: { kind: Kind }) {
           kind={kind}
           open
           onOpenChange={(o) => !o && setEditing(null)}
-          title={`Edit ${editing.name || editing.slug}`}
-          submit="Save"
+          title={t.editNamed(editing.name || editing.slug)}
+          submit={t.save}
           busy={update.isPending}
           editing
           initial={{
@@ -162,10 +143,6 @@ export function Collections({ kind }: { kind: Kind }) {
       )}
     </>
   );
-}
-
-function cap(s: string) {
-  return s[0].toUpperCase() + s.slice(1);
 }
 
 function CollectionForm(props: {
@@ -202,19 +179,19 @@ function CollectionForm(props: {
         <form onSubmit={submit} className="grid gap-5">
           <DialogHeader>
             <DialogTitle>{props.title}</DialogTitle>
-            {!props.editing && <DialogDescription>The address is made from the name and doesn't change later.</DialogDescription>}
+            {!props.editing && <DialogDescription>{t.collections.addressText}</DialogDescription>}
           </DialogHeader>
           <div className="grid gap-2">
-            <Label htmlFor="c-name">Name</Label>
+            <Label htmlFor="c-name">{t.name}</Label>
             <Input id="c-name" name="name" defaultValue={props.initial.name} required maxLength={255} autoFocus />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="c-desc">Description (optional)</Label>
+            <Label htmlFor="c-desc">{t.collections.description}</Label>
             <Textarea id="c-desc" name="description" defaultValue={props.initial.description} rows={2} maxLength={2000} />
           </div>
           {isCal && (
             <div className="grid gap-2">
-              <Label htmlFor="c-color">Colour</Label>
+              <Label htmlFor="c-color">{t.collections.colour}</Label>
               <div className="flex items-center gap-3">
                 <input
                   id="c-color"
@@ -226,25 +203,25 @@ function CollectionForm(props: {
                 />
                 <Label className="font-normal">
                   <Checkbox checked={!color} onCheckedChange={(c) => setColor(c ? "" : "#3b82f6")} />
-                  No colour; let each app choose
+                  {t.collections.noColour}
                 </Label>
               </div>
             </div>
           )}
           {isCal && !props.editing && (
             <fieldset className="grid gap-2">
-              <legend className="mb-2 text-sm font-medium">Holds</legend>
+              <legend className="mb-2 text-sm font-medium">{t.collections.holds}</legend>
               <Label className="font-normal">
-                <Checkbox checked={components.includes("VEVENT")} onCheckedChange={(c) => toggle("VEVENT", !!c)} /> Events
+                <Checkbox checked={components.includes("VEVENT")} onCheckedChange={(c) => toggle("VEVENT", !!c)} /> {t.collections.events}
               </Label>
               <Label className="font-normal">
-                <Checkbox checked={components.includes("VTODO")} onCheckedChange={(c) => toggle("VTODO", !!c)} /> Tasks
+                <Checkbox checked={components.includes("VTODO")} onCheckedChange={(c) => toggle("VTODO", !!c)} /> {t.collections.tasks}
               </Label>
             </fieldset>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => props.onOpenChange(false)}>
-              Cancel
+              {t.cancel}
             </Button>
             <Button type="submit" disabled={props.busy || (isCal && components.length === 0)}>
               {props.submit}

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { parentPath, joinPath } from "@/hooks/admin";
+import { t } from "@/i18n";
 import { formatSize } from "@/lib/format";
 
 /**
@@ -43,21 +44,15 @@ export function FolderBrowser(props: {
     <Dialog open onOpenChange={(o) => !o && props.onClose()}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{props.onPick ? "Choose a folder" : `Browse ${account.name}`}</DialogTitle>
-          <DialogDescription>
-            {account.type === "s3"
-              ? "Paths are bucket/prefix. The top lists your buckets."
-              : account.type === "webdav"
-                ? "Paths are folders under the account's URL. The top is the URL itself."
-                : "Paths are absolute folders on the server."}
-          </DialogDescription>
+          <DialogTitle>{props.onPick ? t.admin.chooseFolder : t.admin.browseNamed(account.name)}</DialogTitle>
+          <DialogDescription>{t.admin.pathHelp[account.type]}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex gap-2">
           <Button
             type="button"
             variant="outline"
             size="icon"
-            aria-label="Up one folder"
+            aria-label={t.admin.up}
             disabled={atTop}
             onClick={() => go(parentPath(account.type, shown))}
           >
@@ -67,23 +62,23 @@ export function FolderBrowser(props: {
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             className="font-mono"
-            aria-label="Path"
-            placeholder={account.type === "s3" ? "bucket/prefix" : account.type === "webdav" ? "folder" : "/"}
+            aria-label={t.admin.path}
+            placeholder={t.admin.pathPlaceholder[account.type]}
           />
           <Button type="submit" variant="outline">
-            Go
+            {t.admin.go}
           </Button>
         </form>
         <div className="h-80 overflow-y-auto rounded-md border">
           {list.isPending ? (
-            <p className="p-4 text-sm text-muted-foreground">Listing…</p>
+            <p className="p-4 text-sm text-muted-foreground">{t.listing}</p>
           ) : list.error ? (
             <div role="alert" className="p-4 text-sm">
-              <p className="font-medium text-destructive">Couldn't list this folder.</p>
+              <p className="font-medium text-destructive">{t.admin.listFailed}</p>
               <p className="mt-1 font-mono text-xs break-all text-muted-foreground">{list.error.message}</p>
             </div>
           ) : list.data.entries.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">Empty folder. The connection works.</p>
+            <p className="p-4 text-sm text-muted-foreground">{t.admin.emptyFolder}</p>
           ) : (
             <ul className="divide-y text-sm">
               {list.data.entries.map((e) => (
@@ -106,17 +101,17 @@ export function FolderBrowser(props: {
                   )}
                 </li>
               ))}
-              {list.data.truncated && <li className="px-3 py-2 text-xs text-muted-foreground">Only the first 1000 entries are shown.</li>}
+              {list.data.truncated && <li className="px-3 py-2 text-xs text-muted-foreground">{t.admin.truncated}</li>}
             </ul>
           )}
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={props.onClose}>
-            {props.onPick ? "Cancel" : "Close"}
+            {props.onPick ? t.cancel : t.close}
           </Button>
           {props.onPick && (
             <Button type="button" disabled={!list.data || (atTop && account.type === "local")} onClick={() => props.onPick!(shown)}>
-              Use this folder
+              {t.admin.pickFolder}
             </Button>
           )}
         </DialogFooter>

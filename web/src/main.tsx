@@ -7,6 +7,7 @@ import { ApiError, realm } from "@/api/client";
 import { Layout, Loading, NotFound, type NavItem } from "@/components/Layout";
 import { Toaster } from "@/components/ui/sonner";
 import { useMe, useShares } from "@/hooks/queries";
+import { t } from "@/i18n";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { Mounts } from "@/pages/admin/Mounts";
 import { Storage } from "@/pages/admin/Storage";
@@ -32,20 +33,20 @@ const queryClient = new QueryClient({
 /** service: shown only while /me says it's on for this user. */
 const accountNav: (NavItem & { service?: "calendars" | "contacts" })[] = [
   // Files is the only page with a header link (the logo); the rest sit in the account menu.
-  { to: "/account/connect", label: "Connect apps", icon: Plug, menu: true },
-  { to: "/account/calendars", label: "Calendars", icon: CalendarDays, menu: true, service: "calendars" },
-  { to: "/account/contacts", label: "Contacts", icon: Contact, menu: true, service: "contacts" },
-  { to: "/account/shares", label: "Share links", icon: Link2, menu: true },
+  { to: "/account/connect", label: t.connectApps, icon: Plug, menu: true },
+  { to: "/account/calendars", label: t.calendars, icon: CalendarDays, menu: true, service: "calendars" },
+  { to: "/account/contacts", label: t.contacts, icon: Contact, menu: true, service: "contacts" },
+  { to: "/account/shares", label: t.shareLinks, icon: Link2, menu: true },
 ];
 
 const adminNav: NavItem[] = [
-  { to: "/admin", label: "Storage", icon: HardDrive, end: true },
-  { to: "/admin/mounts", label: "Mounts", icon: Users },
+  { to: "/admin", label: t.storage, icon: HardDrive, end: true },
+  { to: "/admin/mounts", label: t.mounts, icon: Users },
 ];
 
 // Users, logs and backups stay in PocketBase's own admin UI.
 const pocketbaseLink = (
-  <a href="/_/" className="flex items-center gap-1 hover:text-foreground" title="Users, logs and backups">
+  <a href="/_/" className="flex items-center gap-1 hover:text-foreground" title={t.nav.pocketbase}>
     PocketBase <ExternalLink className="size-3.5" />
   </a>
 );
@@ -77,7 +78,7 @@ function Account() {
 function Admin() {
   const { signedIn } = useAuth();
   if (signedIn === null) return checking;
-  return signedIn ? <Layout title="Nexus admin" home="/admin" nav={adminNav} extra={pocketbaseLink} /> : <SignIn />;
+  return signedIn ? <Layout title={t.nav.admin} home="/admin" nav={adminNav} extra={pocketbaseLink} /> : <SignIn />;
 }
 
 function AccountLayout() {
@@ -132,7 +133,7 @@ createRoot(document.getElementById("root")!).render(
       <AuthProvider>
         <RouterProvider router={router} />
       </AuthProvider>
-      <Toaster position="bottom-right" />
+      <Toaster position="bottom-right" containerAriaLabel={t.notifications} />
     </QueryClientProvider>
   </StrictMode>,
 );

@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { formatSize, formatTime } from "@/lib/format";
 import { EntryMenu } from "./actions";
 import { FolderView } from "./Files";
@@ -91,12 +92,12 @@ function FileHeader({ entry: e, children }: { entry: Entry; children?: React.Rea
         </span>
         {children}
         <Button variant="outline" size="sm" onClick={() => setSharing(true)}>
-          <Link2 /> Share
+          <Link2 /> {t.share}
         </Button>
         {sharing && <ShareDialog entry={e} onClose={() => setSharing(false)} />}
         <Button variant="outline" size="sm" asChild>
           <a href={rawPath(e.path)} target="_blank" rel="noreferrer">
-            <ExternalLink /> Raw
+            <ExternalLink /> {t.raw}
           </a>
         </Button>
         <EntryMenu entry={e} onPage />
@@ -117,7 +118,7 @@ function LargeTable({ entry: e }: { entry: Entry }) {
   return (
     <>
       <FileHeader entry={e} />
-      <p className="mb-3 text-sm text-muted-foreground">This file is too large for the editor, so it opens as a table only.</p>
+      <p className="mb-3 text-sm text-muted-foreground">{t.file.tableOnly}</p>
       <div className="min-h-80 flex-1 overflow-hidden rounded-lg border">
         {q.data ? (
           <Suspense fallback={<Loading />}>
@@ -150,15 +151,14 @@ type Loaded = { ok: true; text: string; etag: string } | { ok: false; why: strin
 async function load(e: Entry, sniff: boolean): Promise<Loaded> {
   if (sniff && e.size > 0) {
     const head = await readText(e.path, SNIFF_BYTES);
-    if (looksBinary(head.bytes)) return { ok: false, why: "No preview for this kind of file." };
+    if (looksBinary(head.bytes)) return { ok: false, why: t.noPreview };
   }
-  if (e.size > OPEN_LIMIT)
-    return { ok: false, why: `This file is too large to open here (${formatSize(e.size)}). Open it with Raw instead.` };
+  if (e.size > OPEN_LIMIT) return { ok: false, why: t.file.tooLarge(formatSize(e.size)) };
   const { bytes, etag } = await readText(e.path);
   try {
     return { ok: true, text: new TextDecoder("utf-8", { fatal: true }).decode(bytes), etag };
   } catch {
-    return { ok: false, why: "This file isn't UTF-8 text, so it can't be edited here." };
+    return { ok: false, why: t.file.notText };
   }
 }
 
@@ -268,7 +268,7 @@ function TextEditor(props: {
       setSaved(text);
       setDirty(draft.current !== text);
       refreshInfo();
-      toast.success("Saved");
+      toast.success(t.saved);
     } catch (err) {
       if (err instanceof DavError && err.status === 412) setConflict(true);
       else toast.error((err as Error).message);
@@ -284,24 +284,22 @@ function TextEditor(props: {
           <Button variant="outline" size="sm" onClick={toggle}>
             {previewing ? (
               <>
-                <Code /> Source
+                <Code /> {t.source}
               </>
             ) : (
               <>
-                <Eye /> Preview
+                <Eye /> {t.preview}
               </>
             )}
           </Button>
         )}
         {!readOnly && (
           <Button size="sm" disabled={!dirty || saving} onClick={() => void save()}>
-            <Save /> {saving ? "Saving…" : dirty ? "Save" : "Saved"}
+            <Save /> {saving ? t.saving : dirty ? t.save : t.saved}
           </Button>
         )}
       </FileHeader>
-      {props.tooBig && (
-        <p className="mb-3 text-sm text-muted-foreground">This file is over {formatSize(EDIT_LIMIT)}, so it opens read-only.</p>
-      )}
+      {props.tooBig && <p className="mb-3 text-sm text-muted-foreground">{t.file.overLimit(formatSize(EDIT_LIMIT))}</p>}
       <div className="min-h-80 flex-1 overflow-hidden rounded-lg border">
         {previewing && (
           <Suspense fallback={<Loading />}>
@@ -310,7 +308,7 @@ function TextEditor(props: {
         )}
         {editorOpened && (
           <div className={previewing ? "hidden" : "h-full"}>
-            <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading the editor…</p>}>
+            <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">{t.file.loadingEditor}</p>}>
               <Editor
                 name={e.name}
                 value={saved}
@@ -329,14 +327,11 @@ function TextEditor(props: {
       <AlertDialog open={conflict} onOpenChange={setConflict}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>The file changed on the server</AlertDialogTitle>
-            <AlertDialogDescription>
-              Someone or something saved {e.name} after you opened it. Reload to get their version and lose your changes, or overwrite it
-              with yours.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t.file.conflictTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{t.file.conflictText(e.name)}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
             <Button
               variant="outline"
               onClick={() => {
@@ -344,7 +339,7 @@ function TextEditor(props: {
                 props.reload();
               }}
             >
-              Reload
+              {t.file.reload}
             </Button>
             <Button
               variant="destructive"
@@ -353,7 +348,7 @@ function TextEditor(props: {
                 void save(true);
               }}
             >
-              Overwrite
+              {t.file.overwrite}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -361,9 +356,9 @@ function TextEditor(props: {
       <Confirm
         open={blocker.state === "blocked"}
         onOpenChange={(o) => !o && blocker.reset?.()}
-        title="Discard your changes?"
-        description={`${e.name} has changes that aren't saved.`}
-        action="Discard"
+        title={t.file.discardTitle}
+        description={t.file.discardText(e.name)}
+        action={t.file.discard}
         onConfirm={() => blocker.proceed?.()}
       />
     </>

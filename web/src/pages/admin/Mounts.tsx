@@ -14,6 +14,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { typeNames, useAccounts, useMounts, useUsers } from "@/hooks/admin";
 import { useAction } from "@/hooks/queries";
+import { t } from "@/i18n";
 import { FolderBrowser } from "./FolderBrowser";
 
 export function Mounts() {
@@ -25,40 +26,35 @@ export function Mounts() {
   const remove = useAction(
     (id: string) => unwrap(api.DELETE("/admin/mounts/{id}", { params: { path: { id } } })),
     ["mounts", "storage-accounts"],
-    "Mount removed",
+    t.admin.mountRemoved,
   );
 
   if (!list.data || !accounts.data) return <Loading error={list.error ?? accounts.error} />;
   const noAccounts = accounts.data.length === 0;
   return (
     <>
-      <PageHeader
-        title="Mounts"
-        description="Each mount is a folder a user sees in Files. Removing a mount leaves the files where they are."
-      >
+      <PageHeader title={t.mounts} description={t.admin.mountsText}>
         <Button onClick={() => setCreating(true)} disabled={noAccounts}>
-          <Plus /> New mount
+          <Plus /> {t.admin.newMount}
         </Button>
       </PageHeader>
       {noAccounts ? (
         <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          Mounts need a storage account.{" "}
+          {t.admin.needAccount}{" "}
           <Link to="/admin" className="underline underline-offset-4">
-            Add one first.
+            {t.admin.addAccount}
           </Link>
         </p>
       ) : list.data.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          No mounts yet. Users see no files until they have one.
-        </p>
+        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{t.admin.noMounts}</p>
       ) : (
         <div className="rounded-lg border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>User</TableHead>
-                <TableHead>Folder</TableHead>
-                <TableHead>Storage</TableHead>
+                <TableHead>{t.admin.user}</TableHead>
+                <TableHead>{t.admin.folder}</TableHead>
+                <TableHead>{t.storage}</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -72,20 +68,20 @@ export function Mounts() {
                     <span className="font-mono">{m.name}</span>
                     {m.readOnly && (
                       <Badge variant="outline" className="ml-2">
-                        read-only
+                        {t.readOnlyTag}
                       </Badge>
                     )}
                   </TableCell>
                   <TableCell className="max-w-64 whitespace-normal">
                     <div>{m.account.name}</div>
-                    <div className="font-mono text-xs break-all text-muted-foreground">{m.remotePath || "all buckets"}</div>
+                    <div className="font-mono text-xs break-all text-muted-foreground">{m.remotePath || t.admin.allBuckets}</div>
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap">
                     <Button variant="ghost" size="sm" onClick={() => setEditing(m)}>
-                      Edit
+                      {t.edit}
                     </Button>
                     <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setDeleting(m)}>
-                      Remove
+                      {t.remove}
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -100,9 +96,9 @@ export function Mounts() {
       <Confirm
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title={`Remove ${deleting?.name} from ${deleting?.user.email}?`}
-        description="Their apps lose this folder at once. The files stay on the storage account."
-        action="Remove"
+        title={t.admin.removeMount(deleting?.name ?? "", deleting?.user.email ?? "")}
+        description={t.admin.removeMountText}
+        action={t.remove}
         onConfirm={() => deleting && remove.mutate(deleting.id)}
       />
     </>
@@ -131,7 +127,7 @@ function MountForm({ mount, onClose }: { mount?: AdminMount; onClose: () => void
           )
         : unwrap(api.POST("/admin/mounts", { body: { user: userId, name: name.trim(), account: accountId, remotePath, readOnly } })),
     ["mounts", "storage-accounts"],
-    mount ? "Mount saved" : "Mount created",
+    mount ? t.admin.mountSaved : t.admin.mountCreated,
   );
 
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -145,15 +141,15 @@ function MountForm({ mount, onClose }: { mount?: AdminMount; onClose: () => void
         <DialogContent>
           <form onSubmit={submit} className="grid gap-5">
             <DialogHeader>
-              <DialogTitle>{mount ? `Edit ${mount.name}` : "New mount"}</DialogTitle>
-              <DialogDescription>{mount ? `For ${mount.user.email}.` : "The user sees it as a folder in Files."}</DialogDescription>
+              <DialogTitle>{mount ? t.editNamed(mount.name) : t.admin.newMount}</DialogTitle>
+              <DialogDescription>{mount ? t.admin.mountFor(mount.user.email) : t.admin.newMountText}</DialogDescription>
             </DialogHeader>
             {!mount && (
               <div className="grid gap-2">
-                <Label htmlFor="m-user">User</Label>
+                <Label htmlFor="m-user">{t.admin.user}</Label>
                 <NativeSelect id="m-user" required value={userId} onChange={(e) => setUserId(e.target.value)}>
                   <option value="" disabled>
-                    {users.data ? "Choose a user…" : "Loading…"}
+                    {users.data ? t.admin.chooseUser : t.loading}
                   </option>
                   {users.data?.map((u) => (
                     <option key={u.id} value={u.id}>
@@ -164,7 +160,7 @@ function MountForm({ mount, onClose }: { mount?: AdminMount; onClose: () => void
               </div>
             )}
             <div className="grid gap-2">
-              <Label htmlFor="m-name">Folder name</Label>
+              <Label htmlFor="m-name">{t.admin.folderName}</Label>
               <Input
                 id="m-name"
                 value={name}
@@ -172,16 +168,14 @@ function MountForm({ mount, onClose }: { mount?: AdminMount; onClose: () => void
                 required
                 maxLength={64}
                 pattern="[a-z0-9][a-z0-9._\-]*"
-                title="Lower-case letters, digits, dot, underscore and hyphen"
+                title={t.admin.folderNameRule}
                 className="font-mono"
                 placeholder="docs"
               />
-              <p className="text-xs text-muted-foreground">
-                Lower-case letters, digits, dot, underscore and hyphen. Renaming it changes the address apps use.
-              </p>
+              <p className="text-xs text-muted-foreground">{t.admin.folderNameHelp}</p>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="m-account">Storage account</Label>
+              <Label htmlFor="m-account">{t.admin.storageAccount}</Label>
               <NativeSelect id="m-account" value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
                 {accounts.data?.map((a) => (
                   <option key={a.id} value={a.id}>{`${a.name} (${typeNames[a.type]})`}</option>
@@ -189,7 +183,7 @@ function MountForm({ mount, onClose }: { mount?: AdminMount; onClose: () => void
               </NativeSelect>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="m-path">Remote path</Label>
+              <Label htmlFor="m-path">{t.admin.remotePath}</Label>
               <div className="flex gap-2">
                 <Input
                   id="m-path"
@@ -197,34 +191,26 @@ function MountForm({ mount, onClose }: { mount?: AdminMount; onClose: () => void
                   onChange={(e) => setRemotePath(e.target.value)}
                   required={account?.type === "local"}
                   className="font-mono"
-                  placeholder={account?.type === "s3" ? "All buckets" : account?.type === "webdav" ? "The whole URL" : "/srv/nexus/ada"}
+                  placeholder={t.admin.remotePathPlaceholder[account?.type ?? "local"]}
                 />
                 <Button type="button" variant="outline" disabled={!account} onClick={() => setPicking(true)}>
-                  <FolderOpen /> Browse
+                  <FolderOpen /> {t.browse}
                 </Button>
               </div>
-              {account?.type === "webdav" && (
-                <p className="text-xs text-muted-foreground">
-                  A folder under the account's URL, like photos/2026. Empty mounts the URL itself.
-                </p>
-              )}
-              {account?.type === "s3" && (
-                <p className="text-xs text-muted-foreground">
-                  bucket or bucket/prefix. Empty shows every bucket the account can list, and folders at the top are buckets: creating or
-                  deleting one there creates or deletes a bucket.
-                </p>
+              {account && account.type !== "local" && (
+                <p className="text-xs text-muted-foreground">{t.admin.remotePathHelp[account.type]}</p>
               )}
             </div>
             <Label className="font-normal">
               <Checkbox checked={readOnly} onCheckedChange={(c) => setReadOnly(!!c)} />
-              Read-only
+              {t.readOnly}
             </Label>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>
-                Cancel
+                {t.cancel}
               </Button>
               <Button type="submit" disabled={save.isPending}>
-                {mount ? "Save" : "Create"}
+                {mount ? t.save : t.create}
               </Button>
             </DialogFooter>
           </form>

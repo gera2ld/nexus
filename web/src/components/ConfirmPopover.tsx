@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { t } from "@/i18n";
 
 /** A destructive confirmation that opens next to its trigger. */
 export function ConfirmPopover(props: {
@@ -22,7 +23,7 @@ export function ConfirmPopover(props: {
         </div>
         <div className="flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
-            Cancel
+            {t.cancel}
           </Button>
           <Button
             variant="destructive"
