@@ -315,7 +315,6 @@ export const zh: Messages = {
     tooLarge: (size) => `文件太大（${size}），无法在此打开。请改用“原始文件”打开。`,
     notText: "文件不是 UTF-8 文本，无法在此编辑。",
     overLimit: (size) => `文件超过 ${size}，以只读方式打开。`,
-    loadingEditor: "正在加载编辑器…",
     conflictTitle: "服务器上的文件已更改",
     conflictText: (name) => `“${name}”在你打开后又被保存过。你可以重新加载以获取新版本（将丢失你的更改），或用你的版本覆盖。`,
     reload: "重新加载",

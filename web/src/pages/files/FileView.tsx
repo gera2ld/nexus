@@ -29,6 +29,13 @@ const Editor = lazy(() => import("./Editor"));
 const Preview = lazy(() => import("./Preview"));
 const TableView = lazy(() => import("./Preview").then((m) => ({ default: m.TableView })));
 
+/** The box a file opens in, before it does: every stage of loading looks the same. */
+const LoadingBox = () => (
+  <div className="min-h-80 flex-1 overflow-hidden rounded-lg border">
+    <ViewerLoading />
+  </div>
+);
+
 /** A file on the Files page: a preview, the editor for text, or a download. */
 export function FileView({ path }: { path: string }) {
   const st = useQuery({ queryKey: ["dav-stat", path], queryFn: () => stat(path), retry: false, gcTime: 0 });
@@ -44,7 +51,11 @@ export function FileView({ path }: { path: string }) {
             {st.error.message}
           </p>
         ) : (
-          <ViewerLoading />
+          <>
+            {/* As tall as FileHeader's line of buttons, so the box is already in place. */}
+            <div className="mb-4 h-8 shrink-0" />
+            <LoadingBox />
+          </>
         )}
       </>
     );
@@ -191,7 +202,7 @@ function TextFile({ entry: e, sniff, preview }: { entry: Entry; sniff: boolean; 
             {q.error.message}
           </p>
         ) : (
-          <ViewerLoading />
+          <LoadingBox />
         )}
       </>
     );
@@ -309,7 +320,7 @@ function TextEditor(props: {
         )}
         {editorOpened && (
           <div className={previewing ? "hidden" : "h-full"}>
-            <Suspense fallback={<ViewerLoading text={t.file.loadingEditor} />}>
+            <Suspense fallback={<ViewerLoading />}>
               <Editor
                 name={e.name}
                 value={saved}

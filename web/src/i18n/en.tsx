@@ -336,7 +336,6 @@ export const en = {
     tooLarge: (size: string) => `This file is too large to open here (${size}). Open it with Raw instead.`,
     notText: "This file isn't UTF-8 text, so it can't be edited here.",
     overLimit: (size: string) => `This file is over ${size}, so it opens read-only.`,
-    loadingEditor: "Loading the editor…",
     conflictTitle: "The file changed on the server",
     conflictText: (name: string) =>
       `Someone or something saved ${name} after you opened it. Reload to get their version and lose your changes, or overwrite it with yours.`,
