@@ -105,11 +105,12 @@ func newHandler(app core.App, st *store.Store, mounts *storage.Manager, limiter 
 	return auth.NewAppPassword(app, limiter).Wrap(inner)
 }
 
-// mount registers every Nexus route. Failed App Passwords and share-link
-// passwords count towards the same limiter.
+// mount registers every Nexus route. Failed App Passwords, share-link
+// passwords and account passwords typed to add a passkey count towards the
+// same limiter.
 func mount(r *router.Router[*core.RequestEvent], app core.App, st *store.Store, mounts *storage.Manager, limiter *auth.Limiter) {
 	RegisterRoutes(r, newHandler(app, st, mounts, limiter))
-	account.Register(r, app, st, mounts)
+	account.Register(r, app, st, mounts, limiter)
 	share.New(app, mounts, limiter, web.Viewer).Register(r)
 	web.Register(r)
 }

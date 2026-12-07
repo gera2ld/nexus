@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, refresh, setUnauthorizedHandler, signIn as pbSignIn, token, type Account } from "@/api/client";
+import { signInWithPasskey } from "@/api/passkeys";
 
 /**
  * Sets (or clears) the cookie that lets raw file links open in a new tab
@@ -22,6 +23,8 @@ type Auth = {
   /** The signed-in account, once known. */
   account: Account | null;
   signIn: (email: string, password: string) => Promise<void>;
+  /** Resolves still signed out if the user cancels. */
+  signInPasskey: () => Promise<void>;
   signOut: () => void;
   /** Replaces the account after a change to it, such as its name. */
   setAccount: (a: Account) => void;
@@ -43,25 +46,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSignedIn(false);
   }, [qc]);
 
-  useEffect(() => {
-    setUnauthorizedHandler(signOut);
-    // A stored token may have expired; refreshing checks it and extends it.
-    if (token.get())
-      refresh().then((a) => {
-        void syncSession(true);
-        setAccount(a);
-        setSignedIn(true);
-      }, signOut);
-  }, [signOut]);
-
-  const signIn = useCallback(async (email: string, password: string) => {
-    const a = await pbSignIn(email, password);
+  const enter = useCallback((a: Account) => {
     void syncSession(true);
     setAccount(a);
     setSignedIn(true);
   }, []);
 
-  return <AuthContext.Provider value={{ signedIn, account, signIn, signOut, setAccount }}>{children}</AuthContext.Provider>;
+  useEffect(() => {
+    setUnauthorizedHandler(signOut);
+    // A stored token may have expired; refreshing checks it and extends it.
+    if (token.get()) refresh().then(enter, signOut);
+  }, [enter, signOut]);
+
+  const signIn = useCallback(async (email: string, password: string) => enter(await pbSignIn(email, password)), [enter]);
+
+  const signInPasskey = useCallback(async () => {
+    const a = await signInWithPasskey();
+    if (a) enter(a);
+  }, [enter]);
+
+  return <AuthContext.Provider value={{ signedIn, account, signIn, signInPasskey, signOut, setAccount }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

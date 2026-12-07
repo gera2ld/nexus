@@ -124,6 +124,28 @@ export const en = {
     noMounts: "None yet. An admin adds them.",
   },
 
+  passkeys: {
+    title: "Passkeys",
+    description:
+      "Sign in to this dashboard with your fingerprint, face or device PIN. Your password keeps working, and apps still use App Passwords.",
+    unsupported: "This browser can't use passkeys here. They need an up-to-date browser and an HTTPS address.",
+    add: "Add passkey",
+    addText: "Type your account password, then follow your browser's steps.",
+    next: "Continue",
+    password: "Account password",
+    namePlaceholder: "e.g. Laptop, Phone",
+    none: "No passkeys yet.",
+    removed: "Passkey removed",
+    removeTitle: (name: string) => `Remove ${name}?`,
+    removeText: "It can't sign in any more. Delete it from your device or password manager too.",
+    signIn: "Sign in with a passkey",
+    failed: "That passkey didn't work. Try again, or use your password.",
+    notSetUp: "Passkeys aren't set up on this server.",
+    already: "This device already has a passkey for your account.",
+    wrongAddress: (origin: string) =>
+      `Passkeys don't work at this address. An admin can set the Application URL to ${origin} in the PocketBase settings.`,
+  },
+
   passwords: {
     description: "Each app or device gets its own password, limited to what it needs. Revoking one stops only that app.",
     new: "New App Password",

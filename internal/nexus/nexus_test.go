@@ -57,7 +57,7 @@ func count(t *testing.T, app core.App, collection string) int {
 
 func TestSchemaApplied(t *testing.T) {
 	app := newApp(t, t.TempDir())
-	for _, name := range []string{schema.Users, schema.AppPasswords, schema.Calendars, schema.CalendarObjects,
+	for _, name := range []string{schema.Users, schema.AppPasswords, schema.Passkeys, schema.Calendars, schema.CalendarObjects,
 		schema.Addressbooks, schema.Contacts, schema.DAVChanges} {
 		c, err := app.FindCollectionByNameOrId(name)
 		if err != nil {

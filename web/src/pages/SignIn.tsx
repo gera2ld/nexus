@@ -1,4 +1,6 @@
+import { KeyRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { passkeysSupported } from "@/api/passkeys";
 import { LanguageMenu } from "@/components/LanguageMenu";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,17 +10,21 @@ import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 
 export function SignIn() {
-  const { signIn } = useAuth();
+  const { signIn, signInPasskey } = useAuth();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    void attempt(() => signIn(String(f.get("email")), String(f.get("password"))));
+  }
+
+  async function attempt(how: () => Promise<void>) {
     setBusy(true);
     setError("");
     try {
-      await signIn(String(f.get("email")), String(f.get("password")));
+      await how();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -51,6 +57,11 @@ export function SignIn() {
             <Button type="submit" disabled={busy}>
               {busy ? t.signIn.busy : t.signIn.submit}
             </Button>
+            {passkeysSupported && (
+              <Button type="button" variant="outline" disabled={busy} onClick={() => void attempt(signInPasskey)}>
+                <KeyRound /> {t.passkeys.signIn}
+              </Button>
+            )}
           </form>
         </CardContent>
       </Card>

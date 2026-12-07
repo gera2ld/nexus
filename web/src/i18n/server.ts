@@ -11,6 +11,11 @@ const known: [message: RegExp, zh: string, ja: string][] = [
     "有效的应用专用密码过多，请先撤销一些。",
     "有効なアプリパスワードが多すぎます。先にいくつか無効にしてください。",
   ],
+  [/^Wrong password\.$/, "密码错误。", "パスワードが違います。"],
+  [/^Too many passkeys; remove some first\.$/, "通行密钥过多，请先移除一些。", "パスキーが多すぎます。先にいくつか削除してください。"],
+  [/^That passkey couldn't be added\.$/, "无法添加此通行密钥。", "このパスキーを追加できませんでした。"],
+  [/^Passkeys aren't set up on this server\.$/, "此服务器尚未设置通行密钥。", "このサーバーではパスキーが設定されていません。"],
+  [/^No such passkey\.$/, "此通行密钥不存在。", "このパスキーはありません。"],
   [/^No such App Password\.$/, "此应用专用密码不存在。", "このアプリパスワードはありません。"],
   [/^This App Password is revoked\.$/, "此应用专用密码已撤销。", "このアプリパスワードは無効です。"],
   [

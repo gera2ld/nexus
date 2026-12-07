@@ -5,6 +5,7 @@ import type { components, paths } from "./schema";
 
 export type Me = components["schemas"]["Me"];
 export type AppPassword = components["schemas"]["AppPassword"];
+export type Passkey = components["schemas"]["Passkey"];
 export type Collection = components["schemas"]["Collection"];
 export type StorageAccount = components["schemas"]["StorageAccount"];
 export type StorageType = StorageAccount["type"];

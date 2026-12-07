@@ -24,6 +24,16 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
 
 - Everyone signs in with their email and account password, which still
   never works for DAV.
+- Or with a passkey, once they've added one in Settings. Passkeys are an
+  extra way in, never the only one: a lost device locks nobody out, and
+  nobody needs recovery codes. Signing in with one ends in PocketBase's own
+  auth response, so the token and all that follows are the same.
+  - Adding one asks for the account password, so a stolen token can't
+    become a lasting way in. Changing the password doesn't remove passkeys;
+    after a break-in, check that list too.
+  - They belong to the hostname in PocketBase's Application URL, not the
+    request's `Host`, which clients choose. A new hostname means adding
+    them again.
 - Admins are users with `is_admin`, so one account does both jobs. Only a
   superuser can set it: the users update rule must refuse every field that
   grants something. PocketBase superusers sign in to its own admin UI only;

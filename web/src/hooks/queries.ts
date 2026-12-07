@@ -6,6 +6,8 @@ export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => unwrap(ap
 
 export const usePasswords = () => useQuery({ queryKey: ["app-passwords"], queryFn: () => unwrap(api.GET("/app-passwords")) });
 
+export const usePasskeys = () => useQuery({ queryKey: ["passkeys"], queryFn: () => unwrap(api.GET("/passkeys")) });
+
 export type Kind = "calendars" | "addressbooks";
 
 export const useCollections = (kind: Kind) =>

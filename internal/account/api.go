@@ -40,6 +40,7 @@ type ctxKey struct{}
 type caller struct {
 	user *core.Record
 	req  *http.Request
+	ip   string
 }
 
 // Every array the API returns is a real array, never null, so the web
@@ -53,12 +54,15 @@ type handlers struct {
 	app core.App
 	st  *store.Store
 	mgr *storage.Manager
+	// Failed password checks count towards it, as failed DAV sign-ins do.
+	limiter  *auth.Limiter
+	passkeys *challenges
 }
 
 // NewAPI builds the Huma API: the user dashboard's operations and the
 // admin dashboard's (internal/admin). The returned handler serves every
 // path under Prefix and expects the signed-in user from serve.
-func NewAPI(app core.App, st *store.Store, mgr *storage.Manager) (huma.API, *http.ServeMux) {
+func NewAPI(app core.App, st *store.Store, mgr *storage.Manager, limiter *auth.Limiter) (huma.API, *http.ServeMux) {
 	mux := http.NewServeMux()
 	cfg := huma.DefaultConfig("Nexus API", "1")
 	cfg.Info.Description = "The dashboard's API. Sign in with PocketBase (users " +
@@ -70,8 +74,9 @@ func NewAPI(app core.App, st *store.Store, mgr *storage.Manager) (huma.API, *htt
 	}
 	cfg.Security = []map[string][]string{{"bearer": {}}}
 	api := humago.NewWithPrefix(mux, Prefix, cfg)
-	h := &handlers{app: app, st: st, mgr: mgr}
+	h := &handlers{app: app, st: st, mgr: mgr, limiter: limiter, passkeys: newChallenges()}
 	h.registerUser(api)
+	h.registerPasskeys(api)
 	h.registerCollections(api)
 	h.registerSession(api)
 	h.registerShares(api)
@@ -80,15 +85,16 @@ func NewAPI(app core.App, st *store.Store, mgr *storage.Manager) (huma.API, *htt
 }
 
 // Register mounts the API on r.
-func Register(r *router.Router[*core.RequestEvent], app core.App, st *store.Store, mgr *storage.Manager) {
-	_, mux := NewAPI(app, st, mgr)
+func Register(r *router.Router[*core.RequestEvent], app core.App, st *store.Store, mgr *storage.Manager, limiter *auth.Limiter) {
+	_, mux := NewAPI(app, st, mgr, limiter)
 	serve := func(e *core.RequestEvent) error {
-		ctx := context.WithValue(e.Request.Context(), ctxKey{}, caller{user: e.Auth, req: e.Request})
+		ctx := context.WithValue(e.Request.Context(), ctxKey{}, caller{user: e.Auth, req: e.Request, ip: e.RealIP()})
 		mux.ServeHTTP(e.Response, e.Request.WithContext(ctx))
 		return nil
 	}
-	// The OpenAPI document is public; everything else needs a user, and
+	// The OpenAPI document and passkey sign-in are public; everything else needs a user, and
 	// /admin one who is an admin. Superuser tokens work on neither.
+	registerPasskeySignIn(r)
 	r.GET(Prefix+"/openapi.json", serve)
 	r.GET(Prefix+"/openapi.yaml", serve)
 	r.GET(Prefix+"/schemas/{path...}", serve)

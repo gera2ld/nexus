@@ -110,6 +110,26 @@ export const zh: Messages = {
     noMounts: "暂无，由管理员添加。",
   },
 
+  passkeys: {
+    title: "通行密钥",
+    description: "使用指纹、面容或设备 PIN 码登录此控制台。密码仍然可用，应用仍使用应用专用密码。",
+    unsupported: "此浏览器无法在这里使用通行密钥。需要较新的浏览器和 HTTPS 地址。",
+    add: "添加通行密钥",
+    addText: "输入你的账户密码，然后按浏览器的提示操作。",
+    next: "继续",
+    password: "账户密码",
+    namePlaceholder: "例如：笔记本、手机",
+    none: "还没有通行密钥。",
+    removed: "通行密钥已移除",
+    removeTitle: (name) => `移除“${name}”？`,
+    removeText: "移除后将无法再用它登录。请同时从你的设备或密码管理器中删除。",
+    signIn: "使用通行密钥登录",
+    failed: "此通行密钥无效。请重试，或使用密码登录。",
+    notSetUp: "此服务器尚未设置通行密钥。",
+    already: "此设备已有你账户的通行密钥。",
+    wrongAddress: (origin) => `通行密钥在此地址不可用。管理员可以在 PocketBase 设置中将 Application URL 设为 ${origin}。`,
+  },
+
   passwords: {
     description: "每个应用或设备使用单独的密码，只授予所需的权限。撤销后仅影响对应的应用。",
     new: "新建应用专用密码",

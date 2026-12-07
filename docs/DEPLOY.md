@@ -111,6 +111,10 @@ device with an old or revoked App Password would lock out every device.
 Nexus logs a warning when a proxied request arrives while this setting is
 empty.
 
+On the same page, set **Application URL** to `https://dav.example.com`.
+Passkeys are tied to its hostname, so they don't work until it's right, and
+must be added again if the hostname changes.
+
 ## 6. First setup
 
 1. Admin UI → `users` → New record: email and account password. There is

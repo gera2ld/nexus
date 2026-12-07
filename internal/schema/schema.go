@@ -31,6 +31,7 @@ func Apply(app core.App) error {
 const (
 	Users           = "users"
 	AppPasswords    = "app_passwords"
+	Passkeys        = "passkeys"
 	Calendars       = "calendars"
 	CalendarObjects = "calendar_objects"
 	Addressbooks    = "addressbooks"

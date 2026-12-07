@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import { AppPasswords } from "@/pages/AppPasswords";
+import { Passkeys } from "@/pages/Passkeys";
 
 /** The user's settings, opened from the account menu. */
 export function Settings() {
@@ -22,6 +23,9 @@ export function Settings() {
         <section>
           <SectionHeader title={t.language} />
           <LanguageMenu variant="outline" />
+        </section>
+        <section>
+          <Passkeys />
         </section>
         <section>
           <AppPasswords />
