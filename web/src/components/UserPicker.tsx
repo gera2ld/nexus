@@ -1,5 +1,5 @@
-// The ARIA combobox pattern: no native element lists pictures, and the search field handles the list's keys.
-/* oxlint-disable jsx-a11y/prefer-tag-over-role, jsx-a11y/click-events-have-key-events */
+// The ARIA combobox pattern: the search field handles the list's keys.
+/* oxlint-disable jsx-a11y/click-events-have-key-events */
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useId, useState, type KeyboardEvent } from "react";
 import { type AdminUser } from "@/api/client";

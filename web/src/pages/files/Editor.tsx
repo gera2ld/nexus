@@ -5,7 +5,7 @@
 import * as monaco from "monaco-editor/editor/editor.api";
 import "monaco-editor/basic-languages/monaco.contribution";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
@@ -33,15 +33,23 @@ export default function Editor(props: {
 }) {
   const box = useRef<HTMLDivElement>(null);
   const ed = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
-  // The latest callbacks, so the editor needn't be rebuilt when they change.
-  const cb = useRef(props);
-  cb.current = props;
+  // Always call the latest callbacks, so the editor needn't be rebuilt when they change.
+  const onChange = useEffectEvent((value: string) => props.onChange(value));
+  const onSave = useEffectEvent(() => props.onSave());
 
+  // The editor is built once from the first props. value is only the
+  // starting text: FileView gives a different file, or a reload from the
+  // server, a new key and so a new editor.
+  const initProps = useRef<{ name: string; value: string; readOnly: boolean } | null>(null);
+  if (initProps.current === null) {
+    initProps.current = { name: props.name, value: props.value, readOnly: props.readOnly };
+  }
   useEffect(() => {
+    const { name, value, readOnly } = initProps.current!;
     const e = monaco.editor.create(box.current!, {
-      value: props.value,
-      language: languageFor(props.name),
-      readOnly: props.readOnly,
+      value,
+      language: languageFor(name),
+      readOnly,
       theme: theme(),
       automaticLayout: true,
       minimap: { enabled: false },
@@ -51,8 +59,8 @@ export default function Editor(props: {
       unicodeHighlight: { ambiguousCharacters: false },
     });
     ed.current = e;
-    const sub = e.onDidChangeModelContent(() => cb.current.onChange(e.getValue()));
-    e.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => cb.current.onSave());
+    const sub = e.onDidChangeModelContent(() => onChange(e.getValue()));
+    e.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => onSave());
     const onTheme = () => monaco.editor.setTheme(theme());
     dark.addEventListener("change", onTheme);
     return () => {
@@ -61,9 +69,6 @@ export default function Editor(props: {
       e.getModel()?.dispose();
       e.dispose();
     };
-    // value is only the starting text: FileView gives a different file, or
-    // a reload from the server, a new key and so a new editor.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => ed.current?.updateOptions({ readOnly: props.readOnly }), [props.readOnly]);

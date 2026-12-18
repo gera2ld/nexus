@@ -5,15 +5,20 @@
 #   docker buildx build --platform linux/amd64 -t nexus --load .
 #   docker run -p 8090:8090 -v nexus-data:/pb_data -e NEXUS_ENC_KEY=... nexus
 
+# pnpm is a standalone binary. A stage of its own pins it to the builder's
+# platform: COPY --from straight from an image would take the target's.
+FROM --platform=$BUILDPLATFORM ghcr.io/pnpm/pnpm:12-alpine AS pnpm
+
 # The web app is plain files, so it's built once on the builder's platform.
-FROM --platform=$BUILDPLATFORM node:lts-alpine AS web
+FROM --platform=$BUILDPLATFORM node:26-alpine AS web
+COPY --from=pnpm /opt/pnpm/pnpm /usr/local/bin/pnpm
 WORKDIR /src/web
-COPY web/package.json web/package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
+RUN --mount=type=cache,target=/pnpm-store pnpm install --frozen-lockfile --store-dir=/pnpm-store
 COPY api /src/api
 COPY web ./
 # Writes to /src/internal/web/dist, which the Go build embeds.
-RUN npm run build
+RUN pnpm run build
 
 # The Go build stage always runs on the builder's native platform and Go
 # cross-compiles for the target; only the short RUN in the final stage runs

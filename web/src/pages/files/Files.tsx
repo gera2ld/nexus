@@ -76,8 +76,6 @@ function ResizeHandle({ width, onChange }: { width: number; onChange: (w: number
   const drag = useRef<{ x: number; width: number } | null>(null);
   return (
     <div
-      // A focusable, keyboard-driven splitter is an ARIA separator; <hr> can't be one.
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
       role="separator"
       aria-orientation="vertical"
       aria-label={t.file.resizeTree}

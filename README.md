@@ -56,23 +56,7 @@ app.
 
 ## Development
 
-```bash
-(cd web && npm ci && npm run build)  # the web app, embedded by go build
-go test ./...
-export NEXUS_ENC_KEY=$(openssl rand -base64 32)  # encrypts storage secrets
-go run ./cmd/nexus superuser upsert admin@example.com <password>
-go run ./cmd/nexus serve                         # http://127.0.0.1:8090/_/
-```
-
-Without the web app build, `/` shows a placeholder; everything else
-works. `npm run dev` in `web/` serves the app with live reload against a
-server on :8090. `scripts/probe.sh` checks a running server end to end
-with curl.
-
-Before committing, `npm run check` in `web/` runs the type check, oxlint
-and oxfmt (`npm run fmt` formats). `git config core.hooksPath .githooks`
-makes it a pre-commit hook for commits that touch `web/`.
-
+- [Development setup](docs/DEVELOPMENT.md)
 - [Product design](docs/PRODUCT.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Web app design](docs/WEB.md)
