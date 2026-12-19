@@ -38,7 +38,9 @@ Product scope: [PRODUCT.md](PRODUCT.md) §3.5. Server:
   superuser can set it: the users update rule must refuse every field that
   grants something. PocketBase superusers sign in to its own admin UI only;
   their tokens don't work on the Nexus API.
-- The token lives in `sessionStorage` and goes as `Bearer` to `/api/*` and
+- The token lives in `localStorage`, so one sign-in covers every tab and
+  survives closing the window or the installed app; it ends with signing
+  out or the token's expiry. It goes as `Bearer` to `/api/*` and
   `/dav/files/*`. Browsers never send that header on their own, so it opens
   no CSRF hole.
 - Raw links opened in a new tab carry no header, so after sign-in the app

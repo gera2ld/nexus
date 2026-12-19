@@ -18,12 +18,12 @@ type Problem = components["schemas"]["ErrorModel"];
 
 const TOKEN_KEY = "nexus.token";
 
-// The PocketBase token lives in sessionStorage: one sign-in per tab, gone
-// when the tab closes.
+// The PocketBase token lives in localStorage, so a sign-in is shared by
+// every tab and outlasts closing the window, until signing out or expiry.
 export const token = {
-  get: () => sessionStorage.getItem(TOKEN_KEY),
-  set: (v: string) => sessionStorage.setItem(TOKEN_KEY, v),
-  clear: () => sessionStorage.removeItem(TOKEN_KEY),
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (v: string) => localStorage.setItem(TOKEN_KEY, v),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
 };
 
 /** Called when the server says the token is no longer good. */
