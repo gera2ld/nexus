@@ -150,11 +150,17 @@ func Register(r *router.Router[*core.RequestEvent]) {
 		h.Set("X-Content-Type-Options", "nosniff")
 		if p == "preview.html" {
 			h.Set("Content-Security-Policy", PreviewCSP)
-			h.Set("Cache-Control", "no-cache")
 		}
-		if strings.HasPrefix(p, "assets/") {
-			// Vite puts a content hash in every asset name.
+		if fi, err := fs.Stat(files, p); err == nil && !fi.IsDir() && strings.HasPrefix(p, "assets/") {
+			// Vite puts a content hash in every asset name. Only files that
+			// exist: a 404 must not be cached for a year.
 			h.Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			// The rest keep their names across builds (manifest.json,
+			// favicon.svg). Without this a CDN in front keeps serving the
+			// old copy after a deploy: Cloudflare caches .json, .svg and
+			// .png by default.
+			h.Set("Cache-Control", "no-cache")
 		}
 		assets.ServeHTTP(e.Response, e.Request)
 		return nil
