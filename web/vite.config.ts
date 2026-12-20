@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import Icons from "unplugin-icons/vite";
 import { defineConfig, type Plugin } from "vite";
 
 const base = "/ui/";
@@ -57,7 +58,8 @@ const nexus = { target: process.env.NEXUS_URL ?? "http://127.0.0.1:8090", change
 
 export default defineConfig({
   base,
-  plugins: [react(), tailwindcss(), keepMarker, manifest],
+  // File icons, as ~icons/vscode-icons/… components (src/pages/files/icons.tsx).
+  plugins: [react(), tailwindcss(), Icons({ compiler: "jsx", jsx: "react" }), keepMarker, manifest],
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
   build: {
     outDir,

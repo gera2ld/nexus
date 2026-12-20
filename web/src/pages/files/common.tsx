@@ -1,22 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  ChevronRight,
-  Layers,
-  File,
-  FileArchive,
-  FileBraces,
-  FileCode,
-  FileImage,
-  FileMusic,
-  FilePlay,
-  FileSpreadsheet,
-  FileTerminal,
-  FileText,
-  Folder,
-  type LucideIcon,
-  type LucideProps,
-} from "lucide-react";
-import { Fragment, useSyncExternalStore } from "react";
+import { ChevronRight, Layers } from "lucide-react";
+import { Fragment, lazy, Suspense, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import { list, mountOf } from "@/api/dav";
 import { Button } from "@/components/ui/button";
@@ -25,7 +9,6 @@ import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import { useMe } from "@/hooks/queries";
 import { MountIcon } from "@/lib/storage";
-import { kindOf } from "./kinds";
 
 /** A folder's listing, cached under ["dav", p]. */
 export const useListing = (p: string, enabled = true) => useQuery({ queryKey: ["dav", p], queryFn: () => list(p), enabled, retry: false });
@@ -179,38 +162,33 @@ export function Crumbs({ path, onPick, head = 1, tail }: { path: string; onPick?
   );
 }
 
-const byExtension: [RegExp, LucideIcon][] = [
-  [/\.(png|jpe?g|gif|webp|avif|heic|bmp|ico|svg|tiff?)$/i, FileImage],
-  [/\.(mp4|m4v|mov|mkv|webm|avi)$/i, FilePlay],
-  [/\.(mp3|m4a|aac|flac|ogg|opus|wav)$/i, FileMusic],
-  [/\.(csv|tsv|xlsx?|ods|numbers)$/i, FileSpreadsheet],
-  [/\.(zip|tar|gz|tgz|bz2|xz|zst|7z|rar)$/i, FileArchive],
-  [/\.(json|jsonl|ndjson|ya?ml|toml|xml|ini|conf)$/i, FileBraces],
-  [/\.(sh|bash|zsh|fish|ps1|bat)$/i, FileTerminal],
-  [/\.(js|mjs|cjs|ts|tsx|jsx|go|py|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|rb|php|lua|sql|css|scss|html?|vue|svelte)$/i, FileCode],
-  [/\.(txt|md|markdown|rst|org|pdf|docx?|odt|rtf|pages|epub)$/i, FileText],
-];
-
-const byKind: Partial<Record<ReturnType<typeof kindOf>, LucideIcon>> = {
-  image: FileImage,
-  video: FilePlay,
-  audio: FileMusic,
-  pdf: FileText,
-  markdown: FileText,
-  html: FileCode,
-  table: FileSpreadsheet,
-  text: FileText,
-};
+// The file and folder icons are a chunk of their own, as big as the rest of
+// the page: it loads as soon as this module does, alongside the first
+// listing, and an icon keeps its space empty until it's there.
+const icons = import("./icons");
+const FileIcon = lazy(() => icons.then((m) => ({ default: m.FileIcon })));
+const FolderIcon = lazy(() => icons.then((m) => ({ default: m.FolderIcon })));
 
 /**
  * The icon for an entry, the same wherever entries are listed: a mount's
- * storage, a folder, or a file by its kind (its extension, else its type).
+ * storage, else a folder or file in the style of VS Code (icons.tsx). open
+ * shows a folder opened, as in an expanded tree.
  */
-export function EntryIcon({ entry: e, ...props }: { entry: { path: string; name: string; dir: boolean; type?: string } } & LucideProps) {
+export function EntryIcon({
+  entry: e,
+  open,
+  ...props
+}: {
+  entry: { path: string; name: string; dir: boolean; type?: string };
+  open?: boolean;
+  className?: string;
+}) {
   const me = useMe();
   if (e.dir && e.path.split("/").filter(Boolean).length === 1)
     return <MountIcon {...props} type={me.data?.mounts.find((m) => m.name === e.name)?.type} />;
-  if (e.dir) return <Folder {...props} />;
-  const Icon = byExtension.find(([re]) => re.test(e.name))?.[1] ?? byKind[kindOf(e.type ?? "", e.name)] ?? File;
-  return <Icon {...props} />;
+  return (
+    <Suspense fallback={<span className={props.className} />}>
+      {e.dir ? <FolderIcon name={e.name} open={open} {...props} /> : <FileIcon name={e.name} type={e.type} {...props} />}
+    </Suspense>
+  );
 }

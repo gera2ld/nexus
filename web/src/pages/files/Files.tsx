@@ -255,7 +255,7 @@ function TreeNode({ entry, current, depth, filtered }: { entry: Entry; current: 
           aria-current={current === entry.path ? "page" : undefined}
           className="flex flex-1 items-center gap-1.5 py-1 pr-2"
         >
-          <EntryIcon entry={entry} className="size-4 shrink-0 text-muted-foreground" />
+          <EntryIcon entry={entry} open={expanded} className="size-4 shrink-0 text-muted-foreground" />
           <span className="whitespace-nowrap">{entry.name}</span>
           {shared.has(entry.path) && <SharedIcon />}
         </Link>
