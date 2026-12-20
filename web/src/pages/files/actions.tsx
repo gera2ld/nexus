@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, FolderInput, Link2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ExternalLink, FolderInput, FolderPlus, Link2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
-import { badName, mountOf, parentOf, rawPath, remove, transfer, type Entry } from "@/api/dav";
+import { badName, mkcol, mountOf, parentOf, rawPath, remove, transfer, type Entry } from "@/api/dav";
 import { Confirm } from "@/components/Confirm";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -25,9 +25,9 @@ import { ShareDialog } from "./ShareDialog";
 export type Item = Pick<Entry, "path" | "name" | "dir">;
 
 /**
- * The … menu for one file or folder, with its dialogs: Raw, Share, Rename,
- * Move, Copy, Delete. None for the top level or a mount itself, which
- * can't be changed or shared. When the page shows the item or something
+ * The … menu for one file or folder, with its dialogs: Raw, Share, New
+ * folder, Rename, Move, Copy, Delete. A mount itself can't be changed or
+ * shared: its menu only has New folder, and none when it is read-only. When the page shows the item or something
  * inside it, a rename or move follows it and a delete goes up to its folder.
  */
 export function EntryMenu({
@@ -40,7 +40,7 @@ export function EntryMenu({
   /** Beside the page's own buttons: outlined like them, without the Share and Raw they already offer. */
   onPage?: boolean;
 }) {
-  const [dialog, setDialog] = useState<"rename" | "transfer" | "delete" | "share" | null>(null);
+  const [dialog, setDialog] = useState<"mkdir" | "rename" | "transfer" | "delete" | "share" | null>(null);
   const readOnly = useReadOnly(e.path);
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -48,7 +48,10 @@ export function EntryMenu({
   const params = useParams();
   const parent = parentOf(e.path);
   const siblings = useListing(parent, dialog === "rename");
-  if (e.path.split("/").filter(Boolean).length < 2) return null;
+  const inside = useListing(e.path, dialog === "mkdir");
+  const depth = e.path.split("/").filter(Boolean).length;
+  const isMount = depth === 1;
+  if (depth === 0 || (isMount && readOnly)) return null;
 
   const current = "/" + (params["*"] ?? "");
   const showing = current === e.path || current + "/" === e.path || (e.dir && current.startsWith(e.path));
@@ -66,12 +69,29 @@ export function EntryMenu({
         readOnly={readOnly}
         size={size}
         onPage={onPage}
+        isMount={isMount}
+        onMkdir={() => setDialog("mkdir")}
         onRename={() => setDialog("rename")}
         onTransfer={() => setDialog("transfer")}
         onDelete={() => setDialog("delete")}
         onShare={() => setDialog("share")}
       />
       {dialog === "share" && <ShareDialog entry={e} onClose={close} />}
+      {dialog === "mkdir" && (
+        <NameDialog
+          title={t.newFolder}
+          action={t.create}
+          taken={(inside.data ?? []).map((s) => s.name)}
+          onClose={close}
+          onSubmit={async (name) => {
+            const to = e.path + name + "/";
+            await mkcol(to);
+            // Show the new folder, which also opens the tree down to it.
+            navigate(link(to));
+            void qc.invalidateQueries({ queryKey: ["dav"] });
+          }}
+        />
+      )}
       {dialog === "rename" && (
         <NameDialog
           title={t.file.renameTitle(e.name)}
@@ -132,6 +152,8 @@ function RowMenu(props: {
   readOnly: boolean;
   size: "icon-sm" | "icon-xs";
   onPage: boolean;
+  isMount: boolean;
+  onMkdir: () => void;
   onRename: () => void;
   onTransfer: () => void;
   onDelete: () => void;
@@ -162,7 +184,12 @@ function RowMenu(props: {
           }
         }}
       >
-        {!e.dir && !props.onPage && (
+        {props.isMount && (
+          <DropdownMenuItem onSelect={dialog(props.onMkdir)}>
+            <FolderPlus /> {t.newFolder}
+          </DropdownMenuItem>
+        )}
+        {!props.isMount && !e.dir && !props.onPage && (
           <>
             <DropdownMenuItem asChild>
               <a href={rawPath(e.path)} target="_blank" rel="noreferrer">
@@ -172,7 +199,7 @@ function RowMenu(props: {
             <DropdownMenuSeparator />
           </>
         )}
-        {!props.onPage && (
+        {!props.isMount && !props.onPage && (
           <>
             <DropdownMenuItem onSelect={dialog(props.onShare)}>
               <Link2 /> {t.share}
@@ -180,15 +207,25 @@ function RowMenu(props: {
             <DropdownMenuSeparator />
           </>
         )}
-        {!readOnly && (
+        {!props.isMount && e.dir && !readOnly && !props.onPage && (
+          <>
+            <DropdownMenuItem onSelect={dialog(props.onMkdir)}>
+              <FolderPlus /> {t.newFolder}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        {!props.isMount && !readOnly && (
           <DropdownMenuItem onSelect={dialog(props.onRename)}>
             <Pencil /> {t.rename}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={dialog(props.onTransfer)}>
-          <FolderInput /> {readOnly ? t.copyOnly : t.moveOrCopy}
-        </DropdownMenuItem>
-        {!readOnly && (
+        {!props.isMount && (
+          <DropdownMenuItem onSelect={dialog(props.onTransfer)}>
+            <FolderInput /> {readOnly ? t.copyOnly : t.moveOrCopy}
+          </DropdownMenuItem>
+        )}
+        {!props.isMount && !readOnly && (
           <DropdownMenuItem variant="destructive" onSelect={dialog(props.onDelete)}>
             <Trash2 /> {t.delete}
           </DropdownMenuItem>

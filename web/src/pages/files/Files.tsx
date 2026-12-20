@@ -260,16 +260,14 @@ function TreeNode({ entry, current, depth, filtered }: { entry: Entry; current: 
           {shared.has(entry.path) && <SharedIcon />}
         </Link>
         {/* Pinned to the tree's right edge when it scrolls sideways; shown on hover or focus. */}
-        {depth > 0 && (
-          <div
-            className={cn(
-              "sticky right-0 shrink-0 rounded-md bg-background opacity-0 group-hover:bg-accent group-hover:opacity-100 focus-within:opacity-100 has-data-[state=open]:opacity-100",
-              current === entry.path && "bg-accent",
-            )}
-          >
-            <EntryMenu entry={entry} size="icon-xs" />
-          </div>
-        )}
+        <div
+          className={cn(
+            "sticky right-0 shrink-0 rounded-md bg-background opacity-0 group-hover:bg-accent group-hover:opacity-100 focus-within:opacity-100 has-data-[state=open]:opacity-100",
+            current === entry.path && "bg-accent",
+          )}
+        >
+          <EntryMenu entry={entry} size="icon-xs" />
+        </div>
       </div>
       {expanded && children.length > 0 && (
         <ul>
