@@ -264,6 +264,7 @@ export const zh: Messages = {
     expand: (name) => `展开“${name}”`,
     folder: "文件夹",
     allMounts: "所有挂载",
+    parent: "上级文件夹",
     moreFolders: (n) => `另外 ${n} 个文件夹`,
     actionsFor: (name) => `“${name}”的操作`,
     shared: "（已分享）",

@@ -271,6 +271,7 @@ export const ja: Messages = {
     expand: (name) => `「${name}」を展開`,
     folder: "フォルダー",
     allMounts: "すべてのマウント",
+    parent: "親フォルダー",
     moreFolders: (n) => `ほか ${n} 個のフォルダー`,
     actionsFor: (name) => `「${name}」の操作`,
     shared: "（共有中）",

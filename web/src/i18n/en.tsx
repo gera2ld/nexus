@@ -285,6 +285,7 @@ export const en = {
     expand: (name: string) => `Expand ${name}`,
     folder: "Folder",
     allMounts: "All mounts",
+    parent: "Parent folder",
     moreFolders: (n: number) => count(n, "more folder", "more folders"),
     actionsFor: (name: string) => `Actions for ${name}`,
     shared: "(shared)",

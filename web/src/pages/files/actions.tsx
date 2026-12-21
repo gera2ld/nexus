@@ -11,6 +11,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -175,6 +176,7 @@ function RowMenu(props: {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
+        className="max-w-72"
         onCloseAutoFocus={(ev) => {
           const open = pending.current;
           pending.current = null;
@@ -184,6 +186,9 @@ function RowMenu(props: {
           }
         }}
       >
+        {/* In full: lists and the header cut long names, and phones have no tooltips. */}
+        <DropdownMenuLabel className="wrap-anywhere">{e.name}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
         {props.isMount && (
           <DropdownMenuItem onSelect={dialog(props.onMkdir)}>
             <FolderPlus /> {t.newFolder}

@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, FolderInput, FolderPlus, Link2, Search, Trash2, Upload, X } from "lucide-react";
+import { ChevronRight, CornerLeftUp, FolderInput, FolderPlus, Link2, Search, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
-import { mkcol, remove, setUser, transfer, upload, type Entry } from "@/api/dav";
+import { mkcol, parentOf, remove, setUser, transfer, upload, type Entry } from "@/api/dav";
 import { Confirm } from "@/components/Confirm";
 import { HeaderCrumbs, Loading, NotFound } from "@/components/Layout";
 import { Badge } from "@/components/ui/badge";
@@ -292,6 +292,9 @@ type DialogState =
   | { kind: "replace"; files: File[]; names: string[] }
   | { kind: "share"; entry: Shareable };
 
+/** Stretches a link over its whole (relative) cell; what else is in the cell must be relative too, to stay on top. */
+const cellLink = "after:absolute after:inset-0 hover:underline";
+
 export function FolderView({ path }: { path: string }) {
   const q = useListing(path);
   const me = useMe();
@@ -475,10 +478,8 @@ export function FolderView({ path }: { path: string }) {
         <p role="alert" className="text-sm text-destructive">
           {q.error.message}
         </p>
-      ) : entries.length === 0 ? (
-        <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-          {top ? t.file.noMounts : readOnly ? t.file.empty : t.file.emptyDrop}
-        </div>
+      ) : top && entries.length === 0 ? (
+        <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">{t.file.noMounts}</div>
       ) : (
         // The rows scroll in the table's own box, under its column names.
         <div className="flex min-h-0 flex-col overflow-hidden rounded-md border [&>[data-slot=table-container]]:min-h-0 [&>[data-slot=table-container]]:flex-1">
@@ -489,7 +490,8 @@ export function FolderView({ path }: { path: string }) {
                   <TableHead className="w-10">
                     <Checkbox
                       aria-label={t.file.selectAll}
-                      checked={chosen.length === entries.length ? true : chosen.length ? "indeterminate" : false}
+                      disabled={entries.length === 0}
+                      checked={entries.length > 0 && chosen.length === entries.length ? true : chosen.length ? "indeterminate" : false}
                       onCheckedChange={(on) => setSelected(on === true ? new Set(entries.map((e) => e.path)) : new Set())}
                     />
                   </TableHead>
@@ -501,6 +503,21 @@ export function FolderView({ path }: { path: string }) {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {!top && (
+                <TableRow>
+                  <TableCell />
+                  <TableCell className="relative">
+                    <Link to={link(parentOf(path))} title={t.file.parent} className={cn("flex h-8 items-center gap-2", cellLink)}>
+                      <CornerLeftUp aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                      <span aria-hidden>..</span>
+                      <span className="sr-only">{t.file.parent}</span>
+                    </Link>
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell" />
+                  <TableCell className="hidden lg:table-cell" />
+                  <TableCell />
+                </TableRow>
+              )}
               {entries.map((e) => (
                 <TableRow key={e.path} data-state={selected.has(e.path) ? "selected" : undefined}>
                   {!top && (
@@ -512,9 +529,9 @@ export function FolderView({ path }: { path: string }) {
                       />
                     </TableCell>
                   )}
-                  <TableCell className="max-w-0">
+                  <TableCell className="relative max-w-0">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <Link to={link(e.path)} className="flex min-w-0 items-center gap-2 hover:underline">
+                      <Link to={link(e.path)} className={cn("flex min-w-0 items-center gap-2", cellLink)}>
                         <EntryIcon entry={e} className="size-4 shrink-0 text-muted-foreground" />
                         <span className="truncate">{e.name}</span>
                         {top && mountInfo(e.name)?.readOnly && <Badge variant="secondary">{t.readOnlyTag}</Badge>}
@@ -522,7 +539,7 @@ export function FolderView({ path }: { path: string }) {
                       {shared.has(e.path) && (
                         <button
                           type="button"
-                          className="grid size-6 shrink-0 place-items-center rounded-md hover:bg-accent"
+                          className="relative grid size-6 shrink-0 place-items-center rounded-md hover:bg-accent"
                           title={t.file.manageLinks}
                           onClick={() => setDialog({ kind: "share", entry: e })}
                         >
@@ -542,6 +559,9 @@ export function FolderView({ path }: { path: string }) {
               ))}
             </TableBody>
           </Table>
+          {entries.length === 0 && (
+            <p className="border-t p-10 text-center text-sm text-muted-foreground">{readOnly ? t.file.empty : t.file.emptyDrop}</p>
+          )}
         </div>
       )}
 
