@@ -44,7 +44,7 @@ export function Layout({ nav, admin }: { nav: NavItem[]; admin?: NavItem[] }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <div className={fill ? "flex h-svh flex-col" : "min-h-svh"}>
-      <header className="shrink-0 border-b">
+      <header className="sticky top-0 z-20 shrink-0 border-b bg-background">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 max-md:gap-x-4">
           <Link to="/files" className="flex shrink-0 items-center gap-2 font-semibold">
             <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-6" />

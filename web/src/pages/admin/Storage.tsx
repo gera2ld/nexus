@@ -38,22 +38,23 @@ export function Storage() {
       {list.data.length === 0 ? (
         <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{t.admin.noAccounts}</p>
       ) : (
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3">
           {list.data.map((a) => (
             <Card key={a.id} className="py-4">
               <CardContent className="flex flex-wrap items-start gap-x-4 gap-y-2">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-md:basis-full">
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className="font-medium">{a.name}</span>
                     <Badge variant="secondary">{typeNames[a.type]}</Badge>
                     <span className="text-sm text-muted-foreground">{t.admin.mountCount(a.mounts)}</span>
                   </div>
                   {Object.keys(a.options).length > 0 && (
-                    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-xs">
+                    // Small screens scroll long values sideways; wider ones wrap them.
+                    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 overflow-x-auto font-mono text-xs">
                       {Object.entries(a.options).map(([k, v]) => (
                         <div key={k} className="contents">
                           <dt className="text-muted-foreground">{k}</dt>
-                          <dd className="break-all">{v}</dd>
+                          <dd className="whitespace-nowrap md:break-all md:whitespace-normal">{v}</dd>
                         </div>
                       ))}
                     </dl>
